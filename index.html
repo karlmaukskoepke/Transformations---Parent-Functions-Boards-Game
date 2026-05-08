@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Function Flash</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500;600&family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#08080e;--surface:#111118;--surface2:#1a1a24;--surface3:#22222e;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);--border3:rgba(255,255,255,0.22);
+  --text:#eeeef8;--muted:#777788;--faint:#444455;
+  --accent:#c8f542;--accent2:#7b5ea7;--red:#e24b4a;--orange:#f5a05b;--blue:#5ba4f5;
+  --mono:'DM Mono',monospace;--sans:'Familjen Grotesk',sans-serif;
+  --tip-bg:#f2ece0;--tip-text:#26221a;--tip-muted:#7a7060;--tip-border:#d5ccb8;--tip-accent:#2a6e4a;
+}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);height:100vh;overflow:hidden;display:flex;flex-direction:column}
+
+/* ── NAV ── */
+#nav{display:flex;align-items:center;justify-content:space-between;padding:.45rem 1.25rem;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;gap:1rem;min-height:42px}
+#nav-left{display:flex;align-items:center;gap:1rem}
+#nav-title{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
+#nav-steps{display:flex;gap:3px;flex-wrap:wrap;max-width:480px}
+.step-dot{width:6px;height:6px;border-radius:50%;background:var(--border2);cursor:pointer;transition:background .2s;flex-shrink:0}
+.step-dot.active{background:var(--accent)}.step-dot.done{background:var(--accent2)}
+.step-dot.answer-dot{background:rgba(123,94,167,.35)}.step-dot.answer-dot.active{background:var(--accent2)}.step-dot.answer-dot.done{background:rgba(123,94,167,.6)}
+.step-dot.conf-dot{background:rgba(91,164,245,.3)}.step-dot.conf-dot.active{background:var(--blue)}
+#nav-btns{display:flex;gap:7px}
+.nav-btn{font-family:var(--mono);font-size:11px;background:var(--surface2);color:var(--text);border:1px solid var(--border2);border-radius:5px;padding:4px 12px;cursor:pointer;transition:all .15s}
+.nav-btn:hover{background:var(--border2)}
+.nav-btn.primary{background:var(--accent);color:#111;border-color:var(--accent);font-weight:600}
+.nav-btn.primary:hover{opacity:.85}
+
+/* ── STAGE ── */
+#stage{flex:1;overflow:hidden;position:relative}
+.slide{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1.1rem;opacity:0;pointer-events:none;transition:opacity .25s}
+.slide.active{opacity:1;pointer-events:all}
+.answer-slide{background:rgba(123,94,167,.05)}
+.conf-slide{background:rgba(91,164,245,.04)}
+.tip-slide{background:var(--tip-bg)}
+.wildcard-slide{background:radial-gradient(ellipse at center,rgba(200,245,66,.04) 0%,transparent 70%)}
+
+/* ── TYPE ── */
+.round-badge{font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);border:1px solid rgba(200,245,66,.25);border-radius:20px;padding:3px 11px;margin-bottom:.9rem;display:inline-block}
+.slide-title{font-size:clamp(24px,3.8vw,46px);font-weight:700;color:var(--text);margin-bottom:.45rem;text-align:center;line-height:1.15}
+.slide-sub{font-size:15px;color:var(--muted);text-align:center;max-width:580px;line-height:1.65}
+.rule-box{background:var(--surface2);border:1px solid rgba(200,245,66,.2);border-radius:8px;padding:.7rem 1.1rem;margin-top:1rem;max-width:560px;text-align:center;font-size:14px;color:var(--accent);line-height:1.6}
+
+/* ── TIP SLIDES ── */
+.tip-layout{display:grid;grid-template-columns:1fr 1fr;gap:1.4rem;width:100%;max-width:960px;align-items:center;height:100%}
+.tip-left{display:flex;flex-direction:column;gap:.8rem}
+.tip-fn-name{font-size:24px;font-weight:700;color:var(--tip-text)}
+.tip-eq{font-family:var(--mono);font-size:13px;color:var(--tip-accent)}
+.tip-counter{font-family:var(--mono);font-size:10px;color:var(--tip-muted)}
+.tip-list{list-style:none;display:flex;flex-direction:column;gap:6px}
+.tip-list li{font-size:13.5px;line-height:1.5;color:var(--tip-text);padding-left:1.3rem;position:relative}
+.tip-list li::before{content:'→';position:absolute;left:0;color:var(--tip-accent);font-family:var(--mono)}
+.tip-table{background:white;border:1px solid var(--tip-border);border-radius:8px;padding:.65rem .9rem}
+.tip-table-label{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tip-muted);margin-bottom:5px}
+.tip-table table{border-collapse:collapse;width:100%}
+.tip-table td{font-family:var(--mono);font-size:12px;padding:2px 8px;color:var(--tip-text);text-align:center;border:1px solid var(--tip-border)}
+.tip-table th{font-family:var(--mono);font-size:10px;padding:3px 8px;color:var(--tip-muted);border:1px solid var(--tip-border);background:#f5f0e4;text-align:center}
+.tip-anchor{background:#e8f5e9;border:1px solid #a5d6a7;border-radius:6px;padding:.5rem .8rem;font-size:12.5px;color:#2a5a2a}
+.coord-wrap{background:white;border:1px solid var(--tip-border);border-radius:10px;padding:.35rem;display:flex;align-items:center;justify-content:center}
+
+/* ── SCORING GUIDE ── */
+.scoring-layout{display:grid;grid-template-columns:1fr 1fr;gap:2rem;width:100%;max-width:900px;align-items:center}
+.scoring-criteria{display:flex;flex-direction:column;gap:.6rem}
+.sc-item{display:flex;align-items:flex-start;gap:.7rem;padding:.55rem .8rem;background:var(--surface2);border:1px solid var(--border2);border-radius:7px}
+.sc-num{font-family:var(--mono);font-size:18px;font-weight:600;color:var(--accent);flex-shrink:0;width:22px;text-align:right}
+.sc-text{font-size:13px;line-height:1.45;color:var(--text)}
+.sc-text strong{color:var(--accent)}
+.sc-max{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:.3rem;padding:.3rem .7rem;border:1px solid var(--border2);border-radius:5px;text-align:center}
+
+/* ── GAME LAYOUT ── */
+.game-layout{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:1rem;width:100%;max-width:1120px;align-items:start}
+.game-panel{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:.9rem 1.05rem}
+.panel-label{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:.65rem}
+
+/* Reveal */
+.reveal-placeholder{background:var(--surface2);border:1.5px dashed var(--border3);border-radius:8px;padding:1.2rem;text-align:center;margin-bottom:.65rem}
+.reveal-placeholder:last-child{margin-bottom:0}
+.reveal-lbl{font-size:12px;color:var(--muted);margin-bottom:.6rem}
+.reveal-btn{font-family:var(--mono);font-size:11px;background:var(--accent);color:#111;border:none;border-radius:5px;padding:5px 14px;cursor:pointer;font-weight:600;transition:opacity .15s}
+.reveal-btn:hover{opacity:.85}
+.reveal-btn.parent-btn{background:var(--blue);color:white}
+.reveal-btn.transform-btn{background:var(--red);color:white}
+.fn-box{background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:.9rem;margin-bottom:.65rem;text-align:center;animation:fadeUp .35s}
+.fn-box:last-child{margin-bottom:0}
+@keyframes fadeUp{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.fn-box-name{font-size:17px;font-weight:700;color:var(--text)}
+.fn-box-note{font-size:11px;color:var(--muted);margin-top:3px}
+.fn-transform-eq{font-family:var(--mono);font-size:13.5px;color:var(--red);margin-top:5px}
+.fn-parent-eq{font-family:var(--mono);font-size:11px;color:var(--blue);margin-top:2px}
+.fn-box-desc{font-size:11px;color:var(--muted);margin-top:3px;font-style:italic}
+
+/* Countdown overlay */
+.countdown-overlay{position:fixed;inset:0;background:rgba(8,8,14,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;opacity:0;pointer-events:none;transition:opacity .3s}
+.countdown-overlay.active{opacity:1;pointer-events:all}
+.countdown-num{font-family:var(--mono);font-size:160px;font-weight:600;color:var(--accent);line-height:1;transition:transform .15s}
+.countdown-label{font-size:18px;color:var(--muted);margin-top:1rem;letter-spacing:.1em}
+
+/* Timer */
+.timer-display{font-family:var(--mono);font-size:54px;font-weight:500;text-align:center;color:var(--accent);line-height:1;margin:.25rem 0;transition:color .3s}
+.timer-display.warn{color:var(--orange)}.timer-display.danger{color:var(--red)}
+.timer-btn{width:100%;font-family:var(--mono);font-size:11px;background:var(--accent);color:#111;border:none;border-radius:5px;padding:6px;cursor:pointer;font-weight:600;margin-top:6px;transition:opacity .15s}
+.timer-btn:hover{opacity:.85}
+.timer-btn.sec{background:var(--surface2);color:var(--text);border:1px solid var(--border2);margin-top:4px}
+.timer-btn.danger-btn{background:var(--red);color:white}
+
+/* BOARDS UP flash */
+.boards-up{position:fixed;inset:0;background:var(--accent);display:flex;align-items:center;justify-content:center;z-index:200;opacity:0;pointer-events:none;transition:opacity .2s}
+.boards-up.show{opacity:1}
+.boards-up-text{font-size:clamp(60px,12vw,120px);font-weight:700;color:#111;letter-spacing:.05em}
+
+/* Roles */
+.role-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.role-name{font-size:12px;color:var(--text)}
+.role-badge{font-family:var(--mono);font-size:9px;padding:2px 8px;border-radius:20px;font-weight:600}
+.role-draw{background:rgba(200,245,66,.1);color:var(--accent)}
+.role-check{background:rgba(123,94,167,.18);color:#b89ed4}
+.silent-badge{background:rgba(229,75,74,.12);border:1px solid rgba(229,75,74,.25);border-radius:6px;padding:5px 8px;margin-top:6px;font-size:10px;color:var(--red);line-height:1.5;text-align:center}
+
+/* Checklist (game slides) */
+.checklist{list-style:none;display:flex;flex-direction:column;gap:6px}
+.checklist li{display:flex;align-items:flex-start;gap:6px;font-size:11.5px;line-height:1.4;color:var(--text)}
+.check-box{width:14px;height:14px;border:1.5px solid var(--border2);border-radius:3px;flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .15s}
+.check-box.checked{background:var(--accent);border-color:var(--accent)}
+.check-box.checked::after{content:'✓';font-size:9px;color:#111;font-weight:700}
+.check-label{cursor:pointer}
+
+/* ── ANSWER KEY ── */
+.answer-layout{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;width:100%;max-width:1150px;align-items:start}
+.answer-graphs-col{display:flex;flex-direction:column;gap:.7rem}
+.answer-graph-wrap{background:white;border-radius:9px;padding:.35rem;border:1px solid rgba(255,255,255,.08)}
+.answer-graph-label{font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.3rem}
+.ak-criteria{list-style:none;display:flex;flex-direction:column;gap:5px}
+.ak-item{display:flex;align-items:flex-start;gap:6px;font-size:11.5px;line-height:1.4;color:var(--text)}
+.ak-check{width:15px;height:15px;background:rgba(91,212,138,.12);border:1.5px solid rgba(91,212,138,.4);border-radius:3px;flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center}
+.ak-check::after{content:'✓';font-size:9px;color:#5bd48a;font-weight:700}
+.mistake-box{background:rgba(245,160,91,.08);border:1px solid rgba(245,160,91,.25);border-radius:7px;padding:.6rem .8rem;margin-top:.7rem}
+.mistake-label{font-family:var(--mono);font-size:9px;color:var(--orange);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.35rem}
+.mistake-text{font-size:11.5px;color:var(--text);line-height:1.5}
+.mistake-bonus{font-size:10px;color:var(--orange);margin-top:.3rem}
+
+/* Score entry (answer slides only) */
+.score-section{display:flex;flex-direction:column;gap:.5rem}
+.score-row{display:flex;align-items:center;justify-content:space-between;gap:.4rem;padding:.3rem .4rem;border-radius:6px;border:1px solid transparent}
+.score-gname{font-size:11px;font-weight:600;width:46px;flex-shrink:0}
+.score-pips{display:flex;gap:3px;flex:1;justify-content:center}
+.score-pip{width:18px;height:18px;border-radius:3px;border:1px solid var(--border2);background:var(--surface2);cursor:pointer;font-family:var(--mono);font-size:9px;color:var(--muted);display:flex;align-items:center;justify-content:center;transition:all .12s;flex-shrink:0}
+.score-pip.active{background:var(--accent);border-color:var(--accent);color:#111;font-weight:700}
+.score-adj-btn{font-family:var(--mono);font-size:16px;font-weight:700;background:var(--surface2);color:var(--text);border:1px solid var(--border2);border-radius:5px;width:28px;height:28px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .1s}
+.score-adj-btn:hover{background:var(--border2)}
+.score-input{font-family:var(--mono);font-size:18px;font-weight:700;width:50px;text-align:center;background:var(--surface);border:1px solid var(--border2);border-radius:5px;color:var(--text);padding:2px 4px}
+.score-input::-webkit-inner-spin-button,.score-input::-webkit-outer-spin-button{opacity:1}
+.score-total{font-family:var(--mono);font-size:16px;font-weight:600;width:24px;text-align:right;flex-shrink:0}
+.cumulative-label{font-family:var(--mono);font-size:9px;color:var(--muted);text-align:right;margin-top:2px}
+.gc-blue{color:#5ba4f5;border-color:rgba(91,164,245,.2);background:rgba(91,164,245,.05)}
+.gc-black{color:#ccc;border-color:rgba(200,200,200,.15);background:rgba(200,200,200,.03)}
+.gc-green{color:#5bd48a;border-color:rgba(91,212,138,.2);background:rgba(91,212,138,.05)}
+.gc-pink{color:#f57db0;border-color:rgba(245,125,176,.2);background:rgba(245,125,176,.05)}
+.gc-yellow{color:#f5d45b;border-color:rgba(245,212,91,.2);background:rgba(245,212,91,.05)}
+.gc-cyan{color:#5bd4f5;border-color:rgba(91,212,245,.2);background:rgba(91,212,245,.05)}
+.gc-orange{color:#f5a05b;border-color:rgba(245,160,91,.2);background:rgba(245,160,91,.05)}
+.gc-red{color:#f55b5b;border-color:rgba(245,91,91,.2);background:rgba(245,91,91,.05)}
+
+/* Conference */
+.conf-layout{display:flex;flex-direction:column;align-items:center;gap:1.2rem;width:100%}
+.conf-timer{font-family:var(--mono);font-size:100px;font-weight:500;color:var(--blue);line-height:1}
+.conf-instructions{background:var(--surface);border:1px solid var(--border2);border-radius:10px;padding:1rem 1.5rem;max-width:520px;width:100%}
+.conf-inst-item{display:flex;align-items:flex-start;gap:.7rem;font-size:16px;color:var(--text);line-height:1.5;margin-bottom:.5rem}
+.conf-inst-item:last-child{margin-bottom:0}
+.conf-inst-num{font-family:var(--mono);font-size:12px;color:var(--blue);flex-shrink:0;margin-top:2px}
+.what-stays{background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:.7rem 1rem;max-width:440px;width:100%;text-align:center;font-size:14px;color:var(--text);line-height:1.6}
+.what-stays strong{color:var(--accent)}
+
+/* Wildcard */
+.wildcard-badge{font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);border:1px solid rgba(200,245,66,.3);border-radius:20px;padding:3px 12px;margin-bottom:.8rem;display:inline-block}
+.wildcard-rule{background:var(--surface2);border:1px solid rgba(200,245,66,.15);border-radius:8px;padding:.7rem 1.1rem;max-width:520px;font-size:13.5px;color:var(--text);line-height:1.6;margin-top:.8rem;text-align:center}
+.wildcard-rule strong{color:var(--accent)}
+
+/* Final */
+.final-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:100%;max-width:900px;margin-top:1.1rem}
+.final-card{border-radius:10px;padding:1rem;text-align:center;border:1px solid transparent}
+.final-name{font-size:16px;font-weight:700;margin-bottom:.2rem}
+.final-pts{font-family:var(--mono);font-size:30px;font-weight:600}
+.final-label{font-size:10px;color:var(--muted)}
+.final-card.winner{box-shadow:0 0 0 2px var(--accent),0 0 24px rgba(200,245,66,.2)}
+
+/* Intro grid */
+.intro-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:1.1rem;width:100%;max-width:780px}
+.intro-pill{background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:8px;text-align:center;font-size:11px;color:var(--muted)}
+.intro-pill strong{display:block;color:var(--text);font-size:13px;margin-bottom:2px}
+</style>
+</head>
+<body>
+
+<!-- BOARDS UP FLASH -->
+<div class="boards-up" id="boards-up"><div class="boards-up-text">BOARDS UP</div></div>
+
+<!-- COUNTDOWN OVERLAY -->
+<div class="countdown-overlay" id="countdown-overlay">
+  <div class="countdown-num" id="countdown-num">10</div>
+  <div class="countdown-label">Transformation reveal incoming…</div>
+</div>
+
+<!-- NAV -->
+<div id="nav">
+  <div id="nav-left">
+    <span id="nav-title">Function Flash</span>
+    <div id="nav-steps"></div>
+  </div>
+  <div id="nav-btns">
+    <button class="nav-btn" onclick="prevSlide()">← Back</button>
+    <button class="nav-btn primary" onclick="nextSlide()">Next →</button>
+  </div>
+</div>
+
+<div id="stage"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════
+// DATA
+// ══════════════════════════════════════════════════════════════════
+const GROUPS=[
+  {name:'Blue',cls:'gc-blue'},{name:'Black',cls:'gc-black'},
+  {name:'Green',cls:'gc-green'},{name:'Pink',cls:'gc-pink'},
+  {name:'Yellow',cls:'gc-yellow'},{name:'Cyan',cls:'gc-cyan'},
+  {name:'Orange',cls:'gc-orange'},{name:'Red',cls:'gc-red'}
+];
+
+// roundScores[group][roundIdx] = pts
+const roundScores={};
+GROUPS.forEach(g=>{roundScores[g.name]=[];});
+
+function totalScore(name){return roundScores[name].reduce((a,b)=>a+b,0);}
+
+const CRITERIA=[
+  {id:'anchor',text:'Anchor point plotted first & labeled with coordinates',strong:true},
+  {id:'pts',   text:'At least 3 additional points plotted'},
+  {id:'shape', text:'Correct shape throughout'},
+  {id:'extend',text:'Graph extends to edges with arrows (or asymptote/closed dot)'},
+  {id:'eq',    text:'Equation written on the graph'},
+];
+
+const COMMON_MISTAKES={
+  linear:      'Slope ≠ 1 (too steep/shallow) · Not through origin · Missing arrows',
+  quadratic:   'Pointy vertex instead of smooth curve · Arms not symmetric · Vertex shifted',
+  sqrtParent:  'No closed dot at origin · Left branch drawn · Curve doesn\'t flatten',
+  exponential: 'Missing dashed asymptote · Doesn\'t pass through (0,1) · Wrong direction',
+  absval:      'Curved arms instead of straight · Vertex off-origin · Arms not symmetric',
+  cubic:       'S-curve not through origin · Wrong inflection · Arms going wrong direction',
+  tQuad1:      'Vertex not at (3,1) · Forgot to graph parent first · Shift direction wrong',
+  tAbsVal:     'Reflection missed · Vertex should be at (0,2) · Arms curve instead of straight',
+  tSqrt:       'Shift left 4 means starts at x=−4 · Stretch doubles y-values · Missing closed dot',
+  tQuad2:      'Vertex at (−2,−1) opens DOWN · Confused direction of horizontal shift',
+};
+
+const TIPS=[
+  {name:'Linear',eq:'f(x) = x',
+   anchor:'Origin (0,0)',
+   tips:['Mark anchor: origin (0,0)','Input x = 1, 2, −1, −2 → output same value','Connect with a straight edge','Arrow both ends to the edge of the plane'],
+   table:{xs:[-2,-1,0,1,2],ys:[-2,-1,0,1,2]},
+   note:''},
+  {name:'Quadratic',eq:'f(x) = x²',
+   anchor:'Vertex (0,0)',
+   tips:['Mark anchor: vertex (0,0)','Input x = 1 → 1, x = 2 → 4, mirror for negatives','Smooth U-curve — never pointy at vertex','Both arms rise up to edges with arrows'],
+   table:{xs:[-2,-1,0,1,2],ys:[4,1,0,1,4]},
+   note:''},
+  {name:'Square root',eq:'f(x) = √x',
+   anchor:'Start (0,0) — closed dot',
+   tips:['Closed dot at anchor: (0,0) — no left branch!','Use perfect squares: x = 1→1, x = 4→2, x = 9→3','Steep rise first, then flattens','One arrow on right end only'],
+   table:{xs:[0,1,4,9],ys:[0,1,2,3]},
+   note:'Perfect squares make calculation easy'},
+  {name:'Exponential',eq:'f(x) = 2ˣ',
+   anchor:'y-intercept (0,1)',
+   tips:['Mark anchor: (0,1) — always the y-intercept','Draw dashed line at y = 0 (asymptote) first','Input x = 1 → 2, x = 2 → 4, x = −1 → ½','Curve approaches y=0 but NEVER touches'],
+   table:{xs:[-1,0,1,2],ys:['½',1,2,4]},
+   note:'Draw asymptote before drawing the curve'},
+  {name:'Absolute value',eq:'f(x) = |x|',
+   anchor:'Vertex (0,0)',
+   tips:['Mark anchor: vertex (0,0)','Input x = 1 → 1, x = 2 → 2, mirror for negatives','Two perfectly straight arms — use a ruler!','Both arms slope at 45°, arrows at both ends'],
+   table:{xs:[-2,-1,0,1,2],ys:[2,1,0,1,2]},
+   note:''},
+];
+
+const R1_PAIRS=[
+  [{name:'Linear',note:''},{name:'Quadratic',note:''}],
+  [{name:'Square root',note:'domain: x ≥ 0'},{name:'Exponential',note:'base 2'}],
+  [{name:'Absolute value',note:''},{name:'Quadratic',note:''}],
+];
+const R1_AK_KEYS=[
+  ['linear','quadratic'],
+  ['sqrtParent','exponential'],
+  ['absval','quadratic'],
+];
+
+const R2_PAIRS=[
+  [
+    {name:'Quadratic',    eq:'y = (x − 3)² + 1', parent:'f(x) = x²',  desc:'shift right 3, up 1'},
+    {name:'Abs value',    eq:'y = −|x| + 2',      parent:'f(x) = |x|', desc:'reflect, shift up 2'},
+  ],
+  [
+    {name:'Square root',  eq:'y = 2√(x + 4)',     parent:'f(x) = √x',  desc:'shift left 4, stretch ×2'},
+    {name:'Quadratic',    eq:'y = −(x + 2)² − 1', parent:'f(x) = x²',  desc:'reflect, shift left 2, down 1'},
+  ],
+];
+const R2_AK_KEYS=[['tQuad1','tAbsVal'],['tSqrt','tQuad2']];
+
+// ══════════════════════════════════════════════════════════════════
+// TIMER ENGINE
+// ══════════════════════════════════════════════════════════════════
+const TS={};
+let activeTid=null;
+
+function initT(sid,secs){if(!TS[sid])TS[sid]={secs,orig:secs,running:false,iv:null};}
+function renderT(sid){
+  const t=TS[sid];const el=document.getElementById('td-'+sid);if(!el||!t)return;
+  const m=Math.floor(t.secs/60),s=t.secs%60;
+  el.textContent=m+':'+String(s).padStart(2,'0');
+  el.className='timer-display'+(t.secs<=10?' danger':t.secs<=20?' warn':'');
+}
+function toggleT(sid){
+  const t=TS[sid];if(!t)return;
+  if(t.running){clearInterval(t.iv);t.running=false;const b=document.getElementById('tb-'+sid);if(b)b.textContent='▶ Resume';}
+  else{
+    if(activeTid&&activeTid!==sid){const ot=TS[activeTid];if(ot&&ot.running){clearInterval(ot.iv);ot.running=false;const ob=document.getElementById('tb-'+activeTid);if(ob)ob.textContent='▶ Resume';}}
+    activeTid=sid;t.running=true;const b=document.getElementById('tb-'+sid);if(b)b.textContent='⏸ Pause';
+    t.iv=setInterval(()=>{
+      t.secs--;renderT(sid);
+      if(t.secs<=0){clearInterval(t.iv);t.running=false;const b2=document.getElementById('tb-'+sid);if(b2)b2.textContent='✓ Time!';showBoardsUp();}
+    },1000);
+  }
+}
+function resetT(sid){const t=TS[sid];if(!t)return;clearInterval(t.iv);t.running=false;t.secs=t.orig;renderT(sid);const b=document.getElementById('tb-'+sid);if(b)b.textContent='▶ Start';}
+function stopAllT(){Object.keys(TS).forEach(sid=>{const t=TS[sid];if(t&&t.running){clearInterval(t.iv);t.running=false;}});}
+
+// Conference timer
+// Conference timer — unique per slide, no setTimeout auto-start
+const confTimers={};
+function startConf(sid){
+  if(!confTimers[sid])confTimers[sid]={secs:60,iv:null};
+  const ct=confTimers[sid];
+  if(ct.iv)return; // already running
+  ct.secs=60;
+  const el=document.getElementById('cfd-'+sid);
+  if(el)el.textContent=60;
+  ct.iv=setInterval(()=>{
+    ct.secs--;
+    const el2=document.getElementById('cfd-'+sid);
+    if(el2)el2.textContent=Math.max(0,ct.secs);
+    if(ct.secs<=0){clearInterval(ct.iv);ct.iv=null;}
+  },1000);
+}
+function stopAllConf(){
+  Object.keys(confTimers).forEach(sid=>{
+    const ct=confTimers[sid];
+    if(ct&&ct.iv){clearInterval(ct.iv);ct.iv=null;}
+  });
+}
+
+// Countdown — store pairs indexed by sid to avoid JSON inline
+const cdPairs={};
+let cdRunning=false;
+function startCountdown(sid){
+  if(cdRunning)return;cdRunning=true;
+  const overlay=document.getElementById('countdown-overlay');
+  const numEl=document.getElementById('countdown-num');
+  overlay.classList.add('active');
+  let n=10;numEl.textContent=n;
+  const iv=setInterval(()=>{
+    n--;
+    if(n<=0){
+      clearInterval(iv);cdRunning=false;
+      overlay.classList.remove('active');
+      const count=cdPairs[sid]||2;
+      for(let i=0;i<count;i++)revealBox(sid,i,'transform');
+    } else {
+      numEl.textContent=n;
+    }
+  },1000);
+}
+
+// Boards Up
+function showBoardsUp(){
+  const el=document.getElementById('boards-up');
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),2500);
+}
+
+// ══════════════════════════════════════════════════════════════════
+// REVEAL
+// ══════════════════════════════════════════════════════════════════
+function revealBox(sid,idx,type){
+  const ph=document.getElementById('ph-'+sid+'-'+idx+'-'+type);
+  const bx=document.getElementById('fb-'+sid+'-'+idx+'-'+type);
+  if(ph)ph.style.display='none';
+  if(bx)bx.style.display='block';
+}
+
+// ══════════════════════════════════════════════════════════════════
+// CHECKLIST
+// ══════════════════════════════════════════════════════════════════
+function toggleCk(id){const el=document.getElementById(id);if(el)el.classList.toggle('checked');}
+function resetCks(sid){CRITERIA.forEach((_,i)=>{const el=document.getElementById('ck-'+sid+'-'+i);if(el)el.classList.remove('checked');});}
+
+// ══════════════════════════════════════════════════════════════════
+// SCORE ENTRY — start at 10, +/- 1, manual input
+// ══════════════════════════════════════════════════════════════════
+function setScore(group,roundIdx,val){
+  val=Math.max(0,Math.min(20,val));
+  roundScores[group][roundIdx]=val;
+  const inp=document.getElementById('si-'+group+'-'+roundIdx);
+  if(inp)inp.value=val;
+  const cum=document.getElementById('scum-'+group+'-'+roundIdx);
+  if(cum)cum.textContent=totalScore(group);
+}
+function adjScore(group,roundIdx,delta){
+  const cur=roundScores[group][roundIdx]??10;
+  setScore(group,roundIdx,cur+delta);
+}
+function inputScore(group,roundIdx,val){
+  const n=parseInt(val);
+  if(!isNaN(n))setScore(group,roundIdx,n);
+}
+
+function scorePanel(roundIdx){
+  // initialise all groups at 10 for this round if not set
+  GROUPS.forEach(g=>{if(roundScores[g.name][roundIdx]===undefined)roundScores[g.name][roundIdx]=10;});
+  return `<div class="game-panel">
+    <div class="panel-label">Round score (starts at 10 · adjust per criteria)</div>
+    <div class="score-section">
+      ${GROUPS.map(g=>`
+        <div class="score-row ${g.cls}">
+          <span class="score-gname">${g.name}</span>
+          <div style="display:flex;align-items:center;gap:4px;flex:1;justify-content:center">
+            <button class="score-adj-btn" onclick="adjScore('${g.name}',${roundIdx},-1)">−</button>
+            <input class="score-input" id="si-${g.name}-${roundIdx}" type="number" min="0" max="20" value="${roundScores[g.name][roundIdx]}" onchange="inputScore('${g.name}',${roundIdx},this.value)"/>
+            <button class="score-adj-btn" onclick="adjScore('${g.name}',${roundIdx},1)">+</button>
+          </div>
+          <span style="font-family:var(--mono);font-size:10px;color:var(--muted)">∑<span id="scum-${g.name}-${roundIdx}">${totalScore(g.name)}</span></span>
+        </div>`).join('')}
+    </div>
+    <button class="nav-btn primary" style="font-size:10px;width:100%;margin-top:.5rem" onclick="updateAllCum(${roundIdx})">Refresh totals</button>
+  </div>`;
+}
+
+function updateAllCum(roundIdx){
+  GROUPS.forEach(g=>{
+    const el=document.getElementById('scum-'+g.name+'-'+roundIdx);
+    if(el)el.textContent=totalScore(g.name);
+  });
+}
+function updateAllCumulatives(){updateAllCum(0);}
+// ══════════════════════════════════════════════════════════════════
+// SVG ENGINE
+// ══════════════════════════════════════════════════════════════════
+function svg(w,h,body){
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" style="display:block">
+    <rect width="${w}" height="${h}" fill="white"/>
+    ${body}
+  </svg>`;
+}
+function tx(x,cx,step){return cx+x*step;}
+function ty(y,cy,step){return cy-y*step;}
+
+function gridAxes(w,h,step,ticks){
+  const cx=w/2,cy=h/2;let s='';
+  for(let i=0;i<=w/step;i++){
+    s+=`<line x1="${i*step}" y1="0" x2="${i*step}" y2="${h}" stroke="#ede8dc" stroke-width=".5"/>`;
+    s+=`<line x1="0" y1="${i*step}" x2="${w}" y2="${i*step}" stroke="#ede8dc" stroke-width=".5"/>`;
+  }
+  s+=`<line x1="${cx}" y1="5" x2="${cx}" y2="${h-5}" stroke="#2a2620" stroke-width="1.5"/>`;
+  s+=`<line x1="5" y1="${cy}" x2="${w-5}" y2="${cy}" stroke="#2a2620" stroke-width="1.5"/>`;
+  s+=`<polygon points="${cx},3 ${cx-4},12 ${cx+4},12" fill="#2a2620"/>`;
+  s+=`<polygon points="${cx},${h-3} ${cx-4},${h-12} ${cx+4},${h-12}" fill="#2a2620"/>`;
+  s+=`<polygon points="${w-3},${cy} ${w-12},${cy-4} ${w-12},${cy+4}" fill="#2a2620"/>`;
+  s+=`<polygon points="3,${cy} 12,${cy-4} 12,${cy+4}" fill="#2a2620"/>`;
+  for(let i=-ticks;i<=ticks;i++){
+    if(!i)continue;
+    const x=cx+i*step,y=cy-i*step;
+    s+=`<line x1="${x}" y1="${cy-3}" x2="${x}" y2="${cy+3}" stroke="#2a2620" stroke-width="1"/>`;
+    s+=`<line x1="${cx-3}" y1="${y}" x2="${cx+3}" y2="${y}" stroke="#2a2620" stroke-width="1"/>`;
+    s+=`<text x="${x}" y="${cy+13}" text-anchor="middle" font-size="8" fill="#9a9080" font-family="DM Mono,monospace">${i}</text>`;
+    s+=`<text x="${cx-5}" y="${y+3}" text-anchor="end" font-size="8" fill="#9a9080" font-family="DM Mono,monospace">${i}</text>`;
+  }
+  s+=`<text x="${cx+6}" y="14" font-size="10" fill="#2a2620" font-family="Familjen Grotesk,sans-serif" font-weight="700">y</text>`;
+  s+=`<text x="${w-10}" y="${cy-6}" font-size="10" fill="#2a2620" font-family="Familjen Grotesk,sans-serif" font-weight="700">x</text>`;
+  return s;
+}
+
+function halo(px,py,text,color,ox,oy,anchor){
+  const f=`font-size="9" font-family="DM Mono,monospace" font-weight="500" text-anchor="${anchor||'start'}"`;
+  return `<text x="${px+ox}" y="${py+oy}" ${f} fill="white" stroke="white" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${text}</text>
+          <text x="${px+ox}" y="${py+oy}" ${f} fill="${color}">${text}</text>`;
+}
+
+function dot(px,py,color,lbl,ox,oy,anchor){
+  let s=`<circle cx="${px}" cy="${py}" r="3.2" fill="${color}" stroke="white" stroke-width="1.5"/>`;
+  if(lbl)s+=halo(px,py,lbl,color,ox||6,oy||-7,anchor||'start');
+  return s;
+}
+
+function arrow(px,py,dx,dy,color){
+  const L=Math.sqrt(dx*dx+dy*dy)||1,ux=dx/L,uy=dy/L;
+  const tip={x:px+ux*10,y:py+uy*10};
+  const l={x:px-uy*4,y:py+ux*4},r={x:px+uy*4,y:py-ux*4};
+  return `<polygon points="${tip.x.toFixed(1)},${tip.y.toFixed(1)} ${l.x.toFixed(1)},${l.y.toFixed(1)} ${r.x.toFixed(1)},${r.y.toFixed(1)}" fill="${color}"/>`;
+}
+
+function eqTag(px,py,text,color,ox,oy,anchor){
+  const f=`font-size="9.5" font-family="DM Mono,monospace" font-weight="700" text-anchor="${anchor||'start'}"`;
+  return `<text x="${px+ox}" y="${py+oy}" ${f} fill="white" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke">${text}</text>
+          <text x="${px+ox}" y="${py+oy}" ${f} fill="${color}">${text}</text>`;
+}
+
+function curve(pts,cx,cy,step,color,w=2.2){
+  if(!pts.length)return'';
+  const d=pts.map(([x,y],i)=>(i?'L':'M')+tx(x,cx,step).toFixed(1)+','+ty(y,cy,step).toFixed(1)).join(' ');
+  return `<path d="${d}" stroke="${color}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+
+// ── Individual graph functions ──────────────────────────────────
+
+function gLinear(cx,cy,step,col){
+  const x0=tx(-4,cx,step),y0=ty(-4,cy,step),x1=tx(4,cx,step),y1=ty(4,cy,step);
+  let s=`<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/>`;
+  s+=arrow(x1,y1,1,1,col);s+=arrow(x0,y0,-1,-1,col);
+  s+=dot(tx(0,cx,step),ty(0,cy,step),col,'(0,0)',-28,12,'start');
+  s+=dot(tx(1,cx,step),ty(1,cy,step),col,'(1,1)',6,-7,'start');
+  s+=dot(tx(-1,cx,step),ty(-1,cy,step),col,'(-1,-1)',-6,14,'end');
+  s+=dot(tx(2,cx,step),ty(2,cy,step),col,'(2,2)',6,-7,'start');
+  s+=eqTag(x1,y1,'f(x)=x',col,-44,-14,'start');
+  return s;
+}
+
+function gQuad(cx,cy,step,col,h=0,k=0,a=1,label=''){
+  const pts=[];
+  for(let x=-4.6;x<=4.6;x+=0.04){const y=a*(x-h)**2+k;if(y>=-4.7&&y<=4.7)pts.push([x,y]);}
+  let s=curve(pts,cx,cy,step,col);
+  if(pts.length>=2){
+    const [lx0,ly0]=pts[0],[lx1,ly1]=pts[1];
+    const [rx0,ry0]=pts[pts.length-1],[rx1,ry1]=pts[pts.length-2];
+    s+=arrow(tx(lx0,cx,step),ty(ly0,cy,step),tx(lx0,cx,step)-tx(lx1,cx,step),ty(ly0,cy,step)-ty(ly1,cy,step),col);
+    s+=arrow(tx(rx0,cx,step),ty(ry0,cy,step),tx(rx0,cx,step)-tx(rx1,cx,step),ty(ry0,cy,step)-ty(ry1,cy,step),col);
+  }
+  const vx=tx(h,cx,step),vy=ty(k,cy,step);
+  s+=dot(vx,vy,col,`(${h},${k})`,-22,a>0?12:-14,'start');
+  [[h-1,a+k,-1],[h+1,a+k,1],[h+2,4*a+k,1]].forEach(([x,y,side])=>{
+    if(y>=-4.4&&y<=4.4){s+=dot(tx(x,cx,step),ty(y,cy,step),col,`(${x},${Math.round(y)})`,side<0?-7:7,a>0?-8:8,side<0?'end':'start');}
+  });
+  if(label&&pts.length){const ep=pts[pts.length-1];s+=eqTag(tx(ep[0],cx,step),ty(ep[1],cy,step),label,col,6,-4,'start');}
+  return s;
+}
+
+function gSqrt(cx,cy,step,col,h=0,k=0,a=1,label=''){
+  const pts=[];
+  for(let x=h;x<=h+9;x+=0.04){const y=a*Math.sqrt(x-h)+k;if(y>=-4.7&&y<=4.7)pts.push([x,y]);}
+  let s='';if(pts.length)s+=curve(pts,cx,cy,step,col);
+  if(pts.length>=2){const[rx0,ry0]=pts[pts.length-1],[rx1,ry1]=pts[pts.length-2];s+=arrow(tx(rx0,cx,step),ty(ry0,cy,step),tx(rx0,cx,step)-tx(rx1,cx,step),ty(ry0,cy,step)-ty(ry1,cy,step),col);}
+  const sx=tx(h,cx,step),sy=ty(k,cy,step);
+  s+=`<circle cx="${sx}" cy="${sy}" r="3.5" fill="${col}" stroke="white" stroke-width="1.5"/>`;
+  s+=halo(sx,sy,`(${h},${k})`,col,7,-8,'start');
+  [[h+1,a*1+k],[h+4,a*2+k]].forEach(([x,y])=>{if(y>=-4.4&&y<=4.4)s+=dot(tx(x,cx,step),ty(y,cy,step),col,`(${x},${y%1===0?y:y.toFixed(1)})`,7,-8,'start');});
+  if(label&&pts.length){const ep=pts[pts.length-1];s+=eqTag(tx(ep[0],cx,step),ty(ep[1],cy,step),label,col,4,-10,'start');}
+  return s;
+}
+
+function gExp(cx,cy,step,col,base=2,label=''){
+  const pts=[];
+  for(let x=-4.6;x<=4.6;x+=0.04){const y=Math.pow(base,x);if(y>=-0.05&&y<=4.7)pts.push([x,y]);}
+  let s=`<line x1="${tx(-4.6,cx,step)}" y1="${ty(0,cy,step)}" x2="${tx(4.6,cx,step)}" y2="${ty(0,cy,step)}" stroke="#bbb" stroke-width="1" stroke-dasharray="5,3"/>`;
+  s+=halo(tx(3.5,cx,step),ty(0,cy,step),'y=0','#999',-2,-5,'end');
+  if(pts.length)s+=curve(pts,cx,cy,step,col);
+  if(pts.length>=2){const[rx0,ry0]=pts[pts.length-1],[rx1,ry1]=pts[pts.length-2];s+=arrow(tx(rx0,cx,step),ty(ry0,cy,step),tx(rx0,cx,step)-tx(rx1,cx,step),ty(ry0,cy,step)-ty(ry1,cy,step),col);}
+  s+=dot(tx(0,cx,step),ty(1,cy,step),col,'(0,1)',7,12,'start');
+  s+=dot(tx(1,cx,step),ty(base,cy,step),col,`(1,${base})`,7,-8,'start');
+  if(base===2)s+=dot(tx(-1,cx,step),ty(.5,cy,step),col,'(-1,½)',-7,-8,'end');
+  if(label&&pts.length){const ep=pts[pts.length-1];s+=eqTag(tx(ep[0],cx,step),ty(ep[1],cy,step),label,col,-8,-14,'end');}
+  return s;
+}
+
+function gAbs(cx,cy,step,col,h=0,k=0,a=1,label=''){
+  const pts=[];
+  for(let x=-4.6;x<=4.6;x+=0.05){const y=a*Math.abs(x-h)+k;if(y>=-4.7&&y<=4.7)pts.push([x,y]);}
+  let s=curve(pts,cx,cy,step,col);
+  if(pts.length>=2){
+    const[lx0,ly0]=pts[0],[lx1,ly1]=pts[1];
+    const[rx0,ry0]=pts[pts.length-1],[rx1,ry1]=pts[pts.length-2];
+    s+=arrow(tx(lx0,cx,step),ty(ly0,cy,step),tx(lx0,cx,step)-tx(lx1,cx,step),ty(ly0,cy,step)-ty(ly1,cy,step),col);
+    s+=arrow(tx(rx0,cx,step),ty(ry0,cy,step),tx(rx0,cx,step)-tx(rx1,cx,step),ty(ry0,cy,step)-ty(ry1,cy,step),col);
+  }
+  const absA=Math.abs(a);
+  s+=dot(tx(h,cx,step),ty(k,cy,step),col,`(${h},${k})`,-22,a>0?13:-14,'start');
+  [[-1,absA+k],[1,absA+k],[-2,2*absA+k]].forEach(([dx,y])=>{
+    const x=h+dx;if(y>=-4.4&&y<=4.4)s+=dot(tx(x,cx,step),ty(y,cy,step),col,`(${x},${Math.round(y)})`,dx<0?-7:7,a>0?-8:8,dx<0?'end':'start');
+  });
+  if(label&&pts.length){const ep=pts[pts.length-1];s+=eqTag(tx(ep[0],cx,step),ty(ep[1],cy,step),label,col,4,-6,'start');}
+  return s;
+}
+
+function gCubic(cx,cy,step,col,label=''){
+  const pts=[];
+  for(let x=-3.8;x<=3.8;x+=0.04){const y=x**3;if(y>=-4.7&&y<=4.7)pts.push([x,y]);}
+  let s=curve(pts,cx,cy,step,col);
+  if(pts.length>=2){
+    const[lx0,ly0]=pts[0],[lx1,ly1]=pts[1];
+    const[rx0,ry0]=pts[pts.length-1],[rx1,ry1]=pts[pts.length-2];
+    s+=arrow(tx(lx0,cx,step),ty(ly0,cy,step),tx(lx0,cx,step)-tx(lx1,cx,step),ty(ly0,cy,step)-ty(ly1,cy,step),col);
+    s+=arrow(tx(rx0,cx,step),ty(ry0,cy,step),tx(rx0,cx,step)-tx(rx1,cx,step),ty(ry0,cy,step)-ty(ry1,cy,step),col);
+  }
+  s+=dot(tx(0,cx,step),ty(0,cy,step),col,'(0,0)',6,-8,'start');
+  s+=dot(tx(1,cx,step),ty(1,cy,step),col,'(1,1)',6,-8,'start');
+  s+=dot(tx(-1,cx,step),ty(-1,cy,step),col,'(-1,-1)',-6,14,'end');
+  s+=dot(tx(2,cx,step),ty(2,cy,step),col,'(2,8)',6,-8,'start');
+  if(label&&pts.length){const ep=pts[pts.length-1];s+=eqTag(tx(ep[0],cx,step),ty(ep[1],cy,step),label,col,6,-4,'start');}
+  return s;
+}
+
+const PCOLOR='#3b82f6',TCOLOR='#e24b4a';
+
+function buildPlane(w,h,drawFn){
+  const step=w/10,cx=w/2,cy=h/2;
+  return svg(w,h,gridAxes(w,h,step,4)+drawFn(cx,cy,step));
+}
+
+const PLANES={
+  linear:     (w,h)=>buildPlane(w,h,(cx,cy,s)=>gLinear(cx,cy,s,PCOLOR)),
+  quadratic:  (w,h)=>buildPlane(w,h,(cx,cy,s)=>gQuad(cx,cy,s,PCOLOR,0,0,1,'f(x)=x²')),
+  sqrtParent: (w,h)=>buildPlane(w,h,(cx,cy,s)=>gSqrt(cx,cy,s,PCOLOR,0,0,1,'f(x)=√x')),
+  exponential:(w,h)=>buildPlane(w,h,(cx,cy,s)=>gExp(cx,cy,s,PCOLOR,2,'f(x)=2ˣ')),
+  absval:     (w,h)=>buildPlane(w,h,(cx,cy,s)=>gAbs(cx,cy,s,PCOLOR,0,0,1,'f(x)=|x|')),
+  cubic:      (w,h)=>buildPlane(w,h,(cx,cy,s)=>gCubic(cx,cy,s,PCOLOR,'f(x)=x³')),
+  tQuad1:     (w,h)=>buildPlane(w,h,(cx,cy,s)=>gQuad(cx,cy,s,PCOLOR,0,0,1,'f(x)=x²')+gQuad(cx,cy,s,TCOLOR,3,1,1,'y=(x-3)²+1')),
+  tAbsVal:    (w,h)=>buildPlane(w,h,(cx,cy,s)=>gAbs(cx,cy,s,PCOLOR,0,0,1,'f(x)=|x|')+gAbs(cx,cy,s,TCOLOR,0,2,-1,'y=-|x|+2')),
+  tSqrt:      (w,h)=>buildPlane(w,h,(cx,cy,s)=>gSqrt(cx,cy,s,PCOLOR,0,0,1,'f(x)=√x')+gSqrt(cx,cy,s,TCOLOR,-4,0,2,'y=2√(x+4)')),
+  tQuad2:     (w,h)=>buildPlane(w,h,(cx,cy,s)=>gQuad(cx,cy,s,PCOLOR,0,0,1,'f(x)=x²')+gQuad(cx,cy,s,TCOLOR,-2,-1,-1,'y=-(x+2)²-1')),
+};
+
+// Scoring guide annotated plane
+function scoringPlane(w,h){
+  const step=w/10,cx=w/2,cy=h/2;
+  let inner=gridAxes(w,h,step,4);
+  inner+=gQuad(cx,cy,step,'#5ba4f5',0,0,1,'');
+  // We'll annotate with callout lines outside the SVG via HTML overlay
+  return svg(w,h,inner);
+}
+
+// ══════════════════════════════════════════════════════════════════
+// PANEL BUILDERS
+
+// ══════════════════════════════════════════════════════════════════
+// PANEL BUILDERS
+// ══════════════════════════════════════════════════════════════════
+
+function timerPanel(sid,secs){
+  initT(sid,secs);
+  setTimeout(()=>renderT(sid),40);
+  return `<div class="game-panel" style="text-align:center">
+    <div class="panel-label">Timer — space to start/pause</div>
+    <div id="td-${sid}" class="timer-display">—:——</div>
+    <button class="timer-btn" id="tb-${sid}" onclick="toggleT('${sid}')">▶ Start</button>
+    <button class="timer-btn sec" onclick="resetT('${sid}')">↺ Reset</button>
+  </div>`;
+}
+
+function checklistPanel(sid,note){
+  return `<div class="game-panel">
+    <div class="panel-label">Criteria — per graph</div>
+    <ul class="checklist">
+      ${CRITERIA.map((c,i)=>`<li>
+        <div class="check-box" id="ck-${sid}-${i}" onclick="toggleCk('ck-${sid}-${i}')"></div>
+        <span class="check-label" onclick="toggleCk('ck-${sid}-${i}')">${c.text}</span>
+      </li>`).join('')}
+    </ul>
+    ${note?`<div style="margin-top:7px;padding:4px 8px;background:var(--surface2);border-radius:5px;font-size:10px;color:var(--muted)">${note}</div>`:''}
+    <button class="timer-btn sec" style="margin-top:7px" onclick="resetCks('${sid}')">↺ Reset</button>
+  </div>`;
+}
+
+function rolesPanel(turnIdx,total,isWild=false){
+  const roles=isWild?['Drawer','Helper','Helper']:['Drawer','Drawer','Criteria Checker'];
+  const rot=[roles[turnIdx%3],roles[(turnIdx+1)%3],roles[(turnIdx+2)%3]];
+  const cls=r=>r==='Criteria Checker'||r==='Helper'?'role-check':'role-draw';
+  return `<div class="game-panel">
+    <div class="panel-label">Turn ${turnIdx+1} of ${total} — roles rotate</div>
+    ${[0,1,2].map(i=>`<div class="role-row">
+      <span class="role-name">Person ${i+1}</span>
+      <span class="role-badge ${cls(rot[i])}">${rot[i]}</span>
+    </div>`).join('')}
+    <div class="silent-badge">🔇 SILENT ROUND — No sounds during timer<br>Self-report violations → −1 pt</div>
+  </div>`;
+}
+
+function r1RevealPanel(sid,pairs){
+  return `<div class="game-panel">
+    <div class="panel-label">Graph these</div>
+    ${pairs.map((fn,i)=>`
+      <div id="ph-${sid}-${i}-parent" class="reveal-placeholder">
+        <div class="reveal-lbl">Function ${String.fromCharCode(65+i)}</div>
+        <button class="reveal-btn" onclick="revealBox('${sid}',${i},'parent')">Reveal ▶</button>
+      </div>
+      <div id="fb-${sid}-${i}-parent" class="fn-box" style="display:none">
+        <div class="fn-box-name">${fn.name}</div>
+        ${fn.note?`<div class="fn-box-note">${fn.note}</div>`:''}
+      </div>`).join('')}
+  </div>`;
+}
+
+// Round 2 — store pairs count before building HTML, use sid-keyed global
+function r2RevealPanel(sid,pairs){
+  cdPairs[sid]=pairs.length;
+  return `<div class="game-panel">
+    <div class="panel-label">Graph both: parent → transformation</div>
+    ${pairs.map((fn,i)=>`
+      <div id="ph-${sid}-${i}-parent" class="reveal-placeholder">
+        <div class="reveal-lbl" style="color:var(--blue)">Parent ${String.fromCharCode(65+i)}</div>
+        <button class="reveal-btn parent-btn" onclick="revealBox('${sid}',${i},'parent')">Reveal parent ▶</button>
+      </div>
+      <div id="fb-${sid}-${i}-parent" class="fn-box" style="display:none;border-color:rgba(91,164,245,.3)">
+        <div class="fn-box-name" style="color:var(--blue)">${fn.name}</div>
+        <div class="fn-parent-eq">${fn.parent}</div>
+      </div>
+      <div id="fb-${sid}-${i}-transform" class="fn-box" style="display:none;border-color:rgba(226,75,74,.3)">
+        <div class="fn-transform-eq">${fn.eq}</div>
+        <div class="fn-box-desc">${fn.desc}</div>
+      </div>`).join('')}
+    <button class="timer-btn danger-btn" style="margin-top:.6rem" onclick="startCountdown('${sid}')">🚀 10-sec countdown → reveal transforms</button>
+  </div>`;
+}
+
+// Fixed akPanel — no common mistakes text, bold prompt instead
+function akPanel(keys,roundIdx,isTransform=false){
+  const GW=215,GH=215;
+  return `
+    <div class="answer-graphs-col">
+      ${keys.map((k,i)=>`
+        <div>
+          <div class="answer-graph-label">${isTransform?'Transform '+(i+1):['Graph A','Graph B'][i]}</div>
+          <div class="answer-graph-wrap">${PLANES[k](GW,GH)}</div>
+        </div>`).join('')}
+      ${isTransform?`<div style="display:flex;gap:10px;align-items:center;margin-top:.3rem">
+        <span style="display:inline-block;width:16px;height:3px;background:${PCOLOR};border-radius:2px"></span><span style="font-size:10px;color:var(--muted)">parent</span>
+        <span style="display:inline-block;width:16px;height:3px;background:${TCOLOR};border-radius:2px"></span><span style="font-size:10px;color:var(--muted)">transformation</span>
+      </div>`:''}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:.7rem">
+      <div class="game-panel">
+        <div class="panel-label">Criteria (per graph · 5 pts each · 10 total)</div>
+        <ul class="ak-criteria">
+          ${CRITERIA.map(c=>`<li><div class="ak-check"></div>${c.text}</li>`).join('')}
+        </ul>
+        ${isTransform?`<div style="margin-top:6px;padding:4px 8px;background:var(--surface2);border-radius:5px;font-size:10px;color:var(--muted)">Score transformation only — parent was warmup</div>`:''}
+        <div style="margin-top:.75rem;background:rgba(200,245,66,.08);border:1px solid rgba(200,245,66,.25);border-radius:7px;padding:.65rem .85rem;text-align:center">
+          <div style="font-size:15px;font-weight:700;color:var(--accent);letter-spacing:.02em">Did your group notice a common mistake?</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:.25rem">Name it clearly → +1 bonus point</div>
+        </div>
+      </div>
+    </div>
+    ${scorePanel(roundIdx)}`;
+}
+
+// Fixed confPanel — pass sid, start timer on button press not auto
+function confPanel(sid,staysText){
+  return `<div class="conf-layout">
+    <div style="text-align:center">
+      <div style="font-family:var(--mono);font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--blue);margin-bottom:.4rem">Strategy Conference</div>
+      <div id="cfd-${sid}" class="conf-timer">60</div>
+      <button class="timer-btn" style="max-width:160px;margin:.4rem auto 0" onclick="startConf('${sid}')">▶ Start</button>
+    </div>
+    <div class="conf-instructions">
+      <div class="conf-inst-item"><span class="conf-inst-num">1</span>What went wrong? What do you do differently?</div>
+      <div class="conf-inst-item"><span class="conf-inst-num">2</span>Rotate roles for next turn</div>
+      <div class="conf-inst-item"><span class="conf-inst-num">3</span>${staysText}</div>
+      <div class="conf-inst-item"><span class="conf-inst-num">4</span>Study your graphs — erase when ready</div>
+    </div>
+  </div>`;
+}
+
+
+// ══════════════════════════════════════════════════════════════════
+// SLIDE BUILDER
+// ══════════════════════════════════════════════════════════════════
+function buildSlides(){
+  const S=[];
+  let roundIdx=0;
+  function addSlide(id,type,html){S.push({id,type,html});}
+
+  // ── INTRO
+  addSlide('intro','intro',`<div class="slide" data-id="intro">
+    <span class="round-badge">Function Flash</span>
+    <div class="slide-title">Draw it before time's up.</div>
+    <div class="slide-sub">Parent functions · transformations · silent rounds · groups of 3</div>
+    <div class="intro-grid">${['Linear','Quadratic','Square root','Exponential','Absolute value'].map(n=>`<div class="intro-pill"><strong>${n}</strong></div>`).join('')}</div>
+    <div class="rule-box">🔇 All rounds are silent during the timer<br>Sounds = self-report = −1 point · Strategy conference between rounds</div>
+  </div>`);
+
+  // ── SCORING GUIDE — clean text + plain graph, no broken SVG annotations
+  addSlide('scoring','scoring',`<div class="slide" data-id="scoring">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:2.5rem;width:100%;max-width:940px;align-items:center">
+      <div>
+        <span class="round-badge">How Scoring Works</span>
+        <div class="scoring-criteria">
+          <div class="sc-item">
+            <span class="sc-num">+1</span>
+            <div class="sc-text">
+              <strong>Anchor point</strong> — vertex, starting point, or y-intercept<br>
+              <span style="font-size:11px;color:var(--muted)">Must be labeled with coordinates. Plot this first.</span>
+            </div>
+          </div>
+          <div class="sc-item">
+            <span class="sc-num">+1</span>
+            <div class="sc-text">
+              <strong>3 additional points</strong> graphed<br>
+              <span style="font-size:11px;color:var(--muted)">No coordinates required — just clearly placed on the graph.</span>
+            </div>
+          </div>
+          <div class="sc-item">
+            <span class="sc-num">+1</span>
+            <div class="sc-text">
+              <strong>Correct shape</strong> throughout<br>
+              <span style="font-size:11px;color:var(--muted)">Smooth curve, straight line, or V — no wavy or pointy shortcuts.</span>
+            </div>
+          </div>
+          <div class="sc-item">
+            <span class="sc-num">+1</span>
+            <div class="sc-text">
+              <strong>Extends to edges</strong> with arrows<br>
+              <span style="font-size:11px;color:var(--muted)">Or dashed asymptote (exponential) · closed dot (square root).</span>
+            </div>
+          </div>
+          <div class="sc-item">
+            <span class="sc-num">+1</span>
+            <div class="sc-text">
+              <strong>Equation labeled</strong> on the graph<br>
+              <span style="font-size:11px;color:var(--muted)">Written directly on or beside the curve.</span>
+            </div>
+          </div>
+          <div class="sc-max">5 pts per graph · 2 graphs per round · <strong style="color:var(--accent)">max 10 pts/round</strong><br>+1 bonus for naming a common mistake out loud</div>
+        </div>
+      </div>
+      <div style="background:white;border-radius:10px;padding:.5rem;border:1px solid rgba(255,255,255,.1)">
+        ${buildPlane(310,310,(cx,cy,step)=>gridAxes(310,310,step,4)+gQuad(cx,cy,step,'#5ba4f5',0,0,1,'f(x)=x²'))}
+      </div>
+    </div>
+  </div>`);
+
+  // ── TIP SLIDES — blank y row, yellow bold equation
+  TIPS.forEach((t,i)=>{
+    addSlide('tip'+i,'tip',`<div class="slide tip-slide" data-id="tip${i}">
+      <div class="tip-layout">
+        <div class="tip-left">
+          <div style="display:flex;align-items:baseline;justify-content:space-between">
+            <div>
+              <div class="tip-fn-name">${t.name}</div>
+              <div style="font-family:var(--mono);font-size:16px;font-weight:700;color:#d4a017;margin-top:2px">${t.eq}</div>
+            </div>
+            <span class="tip-counter">${i+1} of 5</span>
+          </div>
+          <div class="tip-anchor">⚓ Anchor: <strong>${t.anchor}</strong> — plot first, label with coordinates</div>
+          <ul class="tip-list">${t.tips.map(tip=>`<li>${tip}</li>`).join('')}</ul>
+          <div class="tip-table">
+            <div class="tip-table-label">Mental math — input simple x values, calculate y</div>
+            <table>
+              <tr><th>x</th>${t.table.xs.map(x=>`<td>${x}</td>`).join('')}</tr>
+              <tr><th>y</th>${t.table.xs.map(()=>`<td>&nbsp;&nbsp;&nbsp;</td>`).join('')}</tr>
+            </table>
+          </div>
+          ${t.note?`<div style="font-size:12px;color:var(--tip-muted);border-left:2px solid var(--tip-border);padding-left:8px">${t.note}</div>`:''}
+        </div>
+        <div class="coord-wrap">${buildPlane(330,330,(cx,cy,step)=>gridAxes(330,330,step,4))}</div>
+      </div>
+    </div>`);
+  });
+
+  // ── ROUND 1 INTRO
+  addSlide('r1intro','intro',`<div class="slide" data-id="r1intro">
+    <span class="round-badge">Round 1 — Parent Functions</span>
+    <div class="slide-title">3 turns · 75 seconds each</div>
+    <div class="slide-sub">2 people draw · 1 person checks criteria &amp; roves to score<br>One function stays each turn · one changes</div>
+    <div class="rule-box">🔇 Silent during timer · self-report sounds → −1 pt<br>First group ready: call it out. I check &amp; start the clock.</div>
+  </div>`);
+
+  // ── ROUND 1 TURNS
+  R1_PAIRS.forEach((pair,ti)=>{
+    const sid='r1t'+(ti+1);
+    const hasExp=pair.some(p=>p.name==='Exponential'),hasSqrt=pair.some(p=>p.name==='Square root');
+    const note=hasExp?'Exponential: dashed asymptote at y=0, not a left arrow':hasSqrt?'Square root: closed dot at origin, right arrow only':'';
+    addSlide(sid,'game',`<div class="slide" data-id="${sid}">
+      <div class="game-layout">
+        ${r1RevealPanel(sid,pair)}
+        <div style="display:flex;flex-direction:column;gap:.8rem">
+          ${rolesPanel(ti,3)}
+          ${checklistPanel(sid,note)}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:.8rem">
+          ${timerPanel(sid,75)}
+        </div>
+      </div>
+    </div>`);
+
+    const akKeys=R1_AK_KEYS[ti];
+    const rIdx=roundIdx++;
+    addSlide(sid+'ak','answer',`<div class="slide answer-slide" data-id="${sid}ak">
+      <div style="font-family:var(--mono);font-size:9px;letter-spacing:.15em;text-transform:uppercase;color:var(--accent2);margin-bottom:.5rem">Answer Key — Turn ${ti+1}</div>
+      <div class="answer-layout">${akPanel(akKeys,rIdx,false)}</div>
+    </div>`);
+
+    const stayMsg=ti<2?'One function stays · one is new next turn':'Round 1 complete!';
+    addSlide(sid+'conf','conf',`<div class="slide conf-slide" data-id="${sid}conf">${confPanel(sid+'conf',stayMsg)}</div>`);
+  });
+
+  // ── ROUND 2 INTRO
+  addSlide('r2intro','intro',`<div class="slide" data-id="r2intro">
+    <span class="round-badge">Round 2 — Transformations</span>
+    <div class="slide-title">2 turns · 2 minutes each</div>
+    <div class="slide-sub">Reveal parents · groups graph parents · first group ready signals me · 10-second countdown → transformation reveals</div>
+    <div class="rule-box">Score transformation only · parent was warmup · use two colors<br>🔇 Silent during timer</div>
+  </div>`);
+
+  // ── ROUND 2 TURNS
+  R2_PAIRS.forEach((pair,ti)=>{
+    const sid='r2t'+(ti+1);
+    addSlide(sid,'game',`<div class="slide" data-id="${sid}">
+      <div class="game-layout">
+        ${r2RevealPanel(sid,pair)}
+        <div style="display:flex;flex-direction:column;gap:.8rem">
+          ${rolesPanel(ti,2)}
+          ${checklistPanel(sid,'')}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:.8rem">
+          ${timerPanel(sid,120)}
+        </div>
+      </div>
+    </div>`);
+
+    const akKeys=R2_AK_KEYS[ti];
+    const rIdx=roundIdx++;
+    addSlide(sid+'ak','answer',`<div class="slide answer-slide" data-id="${sid}ak">
+      <div style="font-family:var(--mono);font-size:9px;letter-spacing:.15em;text-transform:uppercase;color:var(--accent2);margin-bottom:.5rem">Answer Key — Transformation Turn ${ti+1}</div>
+      <div class="answer-layout">${akPanel(akKeys,rIdx,true)}</div>
+    </div>`);
+
+    const stayMsg=ti===0?'One transformation stays · one is new · erase and rotate':'Transformation rounds complete!';
+    addSlide(sid+'conf','conf',`<div class="slide conf-slide" data-id="${sid}conf">${confPanel(sid+'conf',stayMsg)}</div>`);
+  });
+
+  // ── WILDCARD INTRO
+  addSlide('wcintro','intro',`<div class="slide wildcard-slide" data-id="wcintro">
+    <span class="wildcard-badge">⚡ Wildcard Round</span>
+    <div class="slide-title">A function you haven't seen yet.</div>
+    <div class="slide-sub">Use everything you know — anchor point, mental math, shape intuition</div>
+    <div class="wildcard-rule"><strong>New roles:</strong> Each group picks their best drawer. The other two are silent helpers — point and gesture only. <strong>Double points · max 20.</strong></div>
+  </div>`);
+
+  // ── WILDCARD GAME — parent reveal then transform reveal
+  const wcSid='wc1';
+  cdPairs[wcSid]=1; // 1 function pair
+  addSlide(wcSid,'game',`<div class="slide wildcard-slide" data-id="${wcSid}">
+    <div class="game-layout">
+      <div class="game-panel">
+        <div class="panel-label">Graph this — wildcard</div>
+        <div id="ph-${wcSid}-0-parent" class="reveal-placeholder" style="padding:1.5rem;text-align:center">
+          <div class="reveal-lbl" style="font-size:13px;margin-bottom:.7rem">A new function…</div>
+          <button class="reveal-btn" style="font-size:12px;padding:7px 18px" onclick="revealBox('${wcSid}',0,'parent')">⚡ Reveal function name</button>
+        </div>
+        <div id="fb-${wcSid}-0-parent" class="fn-box" style="display:none;padding:1.2rem;text-align:center">
+          <div class="fn-box-name" style="font-size:22px">Cubic</div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:4px">Try x = 0, 1, −1, 2, −2</div>
+        </div>
+        <div id="ph-${wcSid}-0-transform" class="reveal-placeholder" style="margin-top:.6rem;text-align:center">
+          <div class="reveal-lbl" style="color:var(--accent)">Equation</div>
+          <button class="reveal-btn" style="font-size:12px;padding:7px 18px;background:var(--accent);color:#111" onclick="revealBox('${wcSid}',0,'transform')">Reveal equation ▶</button>
+        </div>
+        <div id="fb-${wcSid}-0-transform" class="fn-box" style="display:none;border-color:rgba(200,245,66,.3);text-align:center">
+          <div style="font-family:var(--mono);font-size:22px;font-weight:700;color:var(--accent)">f(x) = x³</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">x · x · x</div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:.8rem">
+        <div class="game-panel">
+          <div class="panel-label">Wildcard roles</div>
+          <div class="role-row"><span class="role-name">Best drawer</span><span class="role-badge role-draw">Drawer</span></div>
+          <div class="role-row"><span class="role-name">Person 2</span><span class="role-badge role-check">Helper (gesture only)</span></div>
+          <div class="role-row"><span class="role-name">Person 3</span><span class="role-badge role-check">Helper (gesture only)</span></div>
+          <div class="silent-badge">🔇 SILENT · helpers gesture only · double points</div>
+        </div>
+        ${checklistPanel(wcSid,'')}
+      </div>
+      <div>${timerPanel(wcSid,90)}</div>
+    </div>
+  </div>`);
+
+  // WILDCARD ANSWER KEY
+  const wcRIdx=roundIdx++;
+  addSlide('wcak','answer',`<div class="slide answer-slide" data-id="wcak">
+    <div style="font-family:var(--mono);font-size:9px;letter-spacing:.15em;text-transform:uppercase;color:var(--accent2);margin-bottom:.5rem">Answer Key — Wildcard · Double Points</div>
+    <div class="answer-layout">${akPanel(['cubic'],wcRIdx,false)}</div>
+  </div>`);
+
+  // ── FINAL
+  addSlide('final','final',`<div class="slide" data-id="final">
+    <span class="round-badge">Final Scores</span>
+    <div class="slide-title">Results</div>
+    <div class="final-grid">
+      ${GROUPS.map(g=>`<div class="final-card ${g.cls}" id="fc-${g.name}">
+        <div class="final-name">${g.name}</div>
+        <div class="final-pts" id="fp-${g.name}">${totalScore(g.name)}</div>
+        <div class="final-label">points</div>
+      </div>`).join('')}
+    </div>
+    <button class="nav-btn primary" style="margin-top:1.2rem" onclick="refreshFinal()">Refresh scores</button>
+  </div>`);
+
+  return S;
+}
+
+function refreshFinal(){
+  GROUPS.forEach(g=>{const el=document.getElementById('fp-'+g.name);if(el)el.textContent=totalScore(g.name);});
+  let max=0;GROUPS.forEach(g=>{if(totalScore(g.name)>max)max=totalScore(g.name);});
+  GROUPS.forEach(g=>{const c=document.getElementById('fc-'+g.name);if(c)c.classList.toggle('winner',totalScore(g.name)===max&&max>0);});
+}
+
+// ══════════════════════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════════════════════
+let cur=0,slides=[];
+const TYPE_DOT={'game':'','answer':'answer-dot','conf':'conf-dot','intro':'','tip':'','scoring':'','final':''};
+
+function renderAll(){
+  slides=buildSlides();
+  document.getElementById('stage').innerHTML=slides.map(s=>s.html).join('');
+  const dots=document.getElementById('nav-steps');
+  dots.innerHTML=slides.map((s,i)=>`<div class="step-dot ${TYPE_DOT[s.type]||''}" onclick="goSlide(${i})" title="${s.id}"></div>`).join('');
+  goSlide(0);
+}
+
+function updateDots(){
+  document.querySelectorAll('.step-dot').forEach((d,i)=>{
+    const base=TYPE_DOT[slides[i].type]||'';
+    d.className=`step-dot ${base}`+(i===cur?' active':i<cur?' done':'');
+  });
+}
+
+function goSlide(n){
+  stopAllT();stopAllConf();
+  document.querySelectorAll('.slide').forEach(s=>s.classList.remove('active'));
+  cur=Math.max(0,Math.min(n,slides.length-1));
+  document.querySelectorAll('.slide')[cur].classList.add('active');
+  const sid=slides[cur].id;
+  setTimeout(()=>renderT(sid),40);
+  updateDots();
+}
+function nextSlide(){goSlide(cur+1);}
+function prevSlide(){goSlide(cur-1);}
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key==='ArrowDown')nextSlide();
+  if(e.key==='ArrowLeft'||e.key==='ArrowUp')prevSlide();
+  if(e.key===' '){e.preventDefault();const sid=slides[cur]?.id;if(sid)toggleT(sid);}
+  if(e.key==='b'||e.key==='B')showBoardsUp();
+});
+
+renderAll();
+</script>
+</body>
+</html>
