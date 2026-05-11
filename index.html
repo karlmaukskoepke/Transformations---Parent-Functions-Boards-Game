@@ -251,7 +251,7 @@ const COMMON_MISTAKES={
   sqrtParent:  'No closed dot at origin · Left branch drawn · Curve doesn\'t flatten',
   exponential: 'Missing dashed asymptote · Doesn\'t pass through (0,1) · Wrong direction',
   absval:      'Curved arms instead of straight · Vertex off-origin · Arms not symmetric',
-  cubic:       'S-curve not through origin · Wrong inflection · Arms going wrong direction',
+  absWild:     'Translating before reflecting · Forgetting to apply ½ to BOTH arms · Vertex wrong — should be at (−4,−5)',
   tQuad1:      'Vertex not at (3,1) · Forgot to graph parent first · Shift direction wrong',
   tAbsVal:     'Reflection missed · Vertex should be at (0,2) · Arms curve instead of straight',
   tSqrt:       'Shift left 4 means starts at x=−4 · Stretch doubles y-values · Missing closed dot',
@@ -401,6 +401,13 @@ function revealBox(sid,idx,type){
 }
 function revealAllTransforms(sid,count){
   for(let i=0;i<count;i++) revealBox(sid,i,'transform');
+  // auto-start the timer for this slide
+  const st=TS[sid];
+  if(st&&!st.running){
+    // reset to full time first in case it was already touched
+    clearInterval(st.iv);st.secs=st.orig;renderT(sid);
+    toggleT(sid);
+  }
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -632,6 +639,87 @@ function buildPlane(w,h,drawFn){
   return svg(w,h,gridAxes(w,h,step,4)+drawFn(cx,cy,step));
 }
 
+function drawAbsWild(w,h){
+  // Use a custom plane with y: -7..5 so vertex at (-4,-5) is visible
+  const step=w/10, cx=w/2;
+  const ylo=-7, yhi=5, totalY=yhi-ylo;
+  const sy=h/totalY, cy_px=h*(yhi)/totalY;
+  // Build grid and axes manually for this window
+  var inner='';
+  for(var xi=-5;xi<=5;xi++){
+    var px=cx+xi*step;
+    inner+='<line x1="'+px.toFixed(1)+'" y1="0" x2="'+px.toFixed(1)+'" y2="'+h+'" stroke="#ede8dc" stroke-width=".5"/>';
+  }
+  for(var yi=ylo;yi<=yhi;yi++){
+    var py=cy_px-yi*sy;
+    inner+='<line x1="0" y1="'+py.toFixed(1)+'" x2="'+w+'" y2="'+py.toFixed(1)+'" stroke="#ede8dc" stroke-width=".5"/>';
+  }
+  var ax=cx, ay=cy_px;
+  inner+='<line x1="'+ax+'" y1="4" x2="'+ax+'" y2="'+(h-4)+'" stroke="#2a2620" stroke-width="1.5"/>';
+  inner+='<line x1="4" y1="'+ay.toFixed(1)+'" x2="'+(w-4)+'" y2="'+ay.toFixed(1)+'" stroke="#2a2620" stroke-width="1.5"/>';
+  inner+='<polygon points="'+ax+',2 '+(ax-4)+',11 '+(ax+4)+',11" fill="#2a2620"/>';
+  inner+='<polygon points="'+ax+','+(h-2)+' '+(ax-4)+','+(h-11)+' '+(ax+4)+','+(h-11)+'" fill="#2a2620"/>';
+  inner+='<polygon points="'+(w-2)+','+ay.toFixed(1)+' '+(w-11)+','+(ay-4).toFixed(1)+' '+(w-11)+','+(ay+4).toFixed(1)+'" fill="#2a2620"/>';
+  inner+='<polygon points="2,'+ay.toFixed(1)+' 11,'+(ay-4).toFixed(1)+' 11,'+(ay+4).toFixed(1)+'" fill="#2a2620"/>';
+  // tick labels
+  for(var xi=-4;xi<=4;xi++){if(xi===0)continue;var px=cx+xi*step;inner+='<text x="'+px.toFixed(1)+'" y="'+(ay+13).toFixed(1)+'" text-anchor="middle" font-size="8" fill="#9a9080" font-family="IBM Plex Mono">'+xi+'</text>';}
+  for(var yi=ylo;yi<=yhi;yi++){if(yi===0||yi%2!==0)continue;var py=cy_px-yi*sy;if(py<5||py>h-5)continue;inner+='<text x="'+(ax-5).toFixed(1)+'" y="'+(py+3).toFixed(1)+'" text-anchor="end" font-size="8" fill="#9a9080" font-family="IBM Plex Mono">'+yi+'</text>';}
+  // helper to convert math coords to this window's pixels
+  function TY(y){return cy_px-y*sy;}
+  function TX(x){return cx+x*step;}
+  function ldot(x,y,col,lbl,ox,oy,anc){
+    var px=TX(x),py=TY(y);
+    var f='font-size="9" font-family="IBM Plex Mono" font-weight="600" text-anchor="'+anc+'"';
+    return '<circle cx="'+px.toFixed(1)+'" cy="'+py.toFixed(1)+'" r="3.5" fill="'+col+'" stroke="white" stroke-width="1.5"/>'
+      +'<text x="'+(px+ox)+'" y="'+(py+oy)+'" '+f+' fill="white" stroke="white" stroke-width="4" paint-order="stroke">'+lbl+'</text>'
+      +'<text x="'+(px+ox)+'" y="'+(py+oy)+'" '+f+' fill="'+col+'">'+lbl+'</text>';
+  }
+  function leqTag(x,y,lbl,col,ox,oy,anc){
+    var px=TX(x)+ox, py=TY(y)+oy;
+    var f='font-size="10" font-family="IBM Plex Mono" font-weight="700" text-anchor="'+anc+'"';
+    return '<text x="'+px+'" y="'+py+'" '+f+' fill="white" stroke="white" stroke-width="5" paint-order="stroke">'+lbl+'</text>'
+      +'<text x="'+px+'" y="'+py+'" '+f+' fill="'+col+'">'+lbl+'</text>';
+  }
+  // 1. Parent: f(x)=|x| in blue
+  var ppts=[];
+  for(var x=-4.6;x<=4.6;x+=0.05){var y=Math.abs(x);if(y>=ylo&&y<=yhi)ppts.push([x,y]);}
+  if(ppts.length>=2){
+    var dp=ppts.map(function(p,i){return(i?'L':'M')+TX(p[0]).toFixed(1)+','+TY(p[1]).toFixed(1);}).join(' ');
+    inner+='<path d="'+dp+'" stroke="'+PCOLOR+'" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+    var lp=ppts[0],lp2=ppts[1],rp=ppts[ppts.length-1],rp2=ppts[ppts.length-2];
+    inner+=arrow(TX(lp[0]),TY(lp[1]),TX(lp[0])-TX(lp2[0]),TY(lp[1])-TY(lp2[1]),PCOLOR);
+    inner+=arrow(TX(rp[0]),TY(rp[1]),TX(rp[0])-TX(rp2[0]),TY(rp[1])-TY(rp2[1]),PCOLOR);
+    inner+=ldot(0,0,PCOLOR,'(0,0)',6,13,'start');
+    inner+=leqTag(2,3,'f(x)=|x|',PCOLOR,5,-5,'start');
+  }
+  // 2. Intermediate dashed: y=-½|x| in amber
+  var pts2=[];
+  for(var x=-4.6;x<=4.6;x+=0.05){var y=-0.5*Math.abs(x);if(y>=ylo&&y<=yhi)pts2.push([x,y]);}
+  if(pts2.length>=2){
+    var d2=pts2.map(function(p,i){return(i?'L':'M')+TX(p[0]).toFixed(1)+','+TY(p[1]).toFixed(1);}).join(' ');
+    inner+='<path d="'+d2+'" stroke="#c47d0e" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,3"/>';
+    var la=pts2[0],la2=pts2[1],ra=pts2[pts2.length-1],ra2=pts2[pts2.length-2];
+    inner+=arrow(TX(la[0]),TY(la[1]),TX(la[0])-TX(la2[0]),TY(la[1])-TY(la2[1]),'#c47d0e');
+    inner+=arrow(TX(ra[0]),TY(ra[1]),TX(ra[0])-TX(ra2[0]),TY(ra[1])-TY(ra2[1]),'#c47d0e');
+    inner+=ldot(0,0,'#c47d0e','(0,0)',-6,-8,'end');
+    inner+=leqTag(-3,-1.5,'y=−½|x|','#c47d0e',-5,-8,'end');
+  }
+  // 3. Final: g(x)=-½|x+4|-5 in red
+  var pts3=[];
+  for(var x=-4.6;x<=4.6;x+=0.05){var y=-0.5*Math.abs(x+4)-5;if(y>=ylo-0.1&&y<=yhi)pts3.push([x,y]);}
+  if(pts3.length>=2){
+    var d3=pts3.map(function(p,i){return(i?'L':'M')+TX(p[0]).toFixed(1)+','+TY(p[1]).toFixed(1);}).join(' ');
+    inner+='<path d="'+d3+'" stroke="'+TCOLOR+'" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+    var l3=pts3[0],l3b=pts3[1],r3=pts3[pts3.length-1],r3b=pts3[pts3.length-2];
+    inner+=arrow(TX(l3[0]),TY(l3[1]),TX(l3[0])-TX(l3b[0]),TY(l3[1])-TY(l3b[1]),TCOLOR);
+    inner+=arrow(TX(r3[0]),TY(r3[1]),TX(r3[0])-TX(r3b[0]),TY(r3[1])-TY(r3b[1]),TCOLOR);
+    inner+=ldot(-4,-5,TCOLOR,'(−4,−5)',-6,-8,'end');
+    inner+=ldot(-2,-6,TCOLOR,'(−2,−6)',6,-8,'start');
+    inner+=leqTag(0,-5.5,'g(x)=−½|x+4|−5',TCOLOR,5,0,'start');
+  }
+  return svg(w,h,inner);
+}
+
 const PLANES={
   linear:     (w,h)=>buildPlane(w,h,(cx,cy,s)=>gLinear(cx,cy,s,PCOLOR)),
   quadratic:  (w,h)=>buildPlane(w,h,(cx,cy,s)=>gQuad(cx,cy,s,PCOLOR,0,0,1,'f(x)=x²')),
@@ -639,34 +727,11 @@ const PLANES={
   exponential:(w,h)=>buildPlane(w,h,(cx,cy,s)=>gExp(cx,cy,s,PCOLOR,2,'f(x)=2ˣ')),
   absval:     (w,h)=>buildPlane(w,h,(cx,cy,s)=>gAbs(cx,cy,s,PCOLOR,0,0,1,'f(x)=|x|')),
   cubic:      (w,h)=>buildPlane(w,h,(cx,cy,s)=>gCubic(cx,cy,s,PCOLOR,'f(x)=x³')),
-  tCubic:     (w,h)=>buildPlane(w,h,(cx,cy,s)=>{
-    // parent: x^3 in blue, transformation: ¼(x+5)^3 in red
-    let out=gCubic(cx,cy,s,PCOLOR,'f(x)=x³');
-    // ¼(x+5)^3 — shift left 5, compress ×¼
-    const pts=[];
-    for(let x=-4.6;x<=4.6;x+=0.04){
-      const y=0.25*Math.pow(x+5,3);
-      if(y>=-4.7&&y<=4.7)pts.push([x,y]);
-    }
-    if(pts.length>=2){
-      const d=pts.map(([x,y],i)=>(i?'L':'M')+tx(x,cx,s).toFixed(1)+','+ty(y,cy,s).toFixed(1)).join(' ');
-      out+=`<path d="${d}" stroke="${TCOLOR}" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
-      const[l0,l1]=pts[0],[l2,l3]=pts[1],[r0,r1]=pts[pts.length-1],[r2,r3]=pts[pts.length-2];
-      out+=arrow(tx(l0,cx,s),ty(l1,cy,s),tx(l0,cx,s)-tx(l2,cx,s),ty(l1,cy,s)-ty(l3,cy,s),TCOLOR);
-      out+=arrow(tx(r0,cx,s),ty(r1,cy,s),tx(r0,cx,s)-tx(r2,cx,s),ty(r1,cy,s)-ty(r3,cy,s),TCOLOR);
-      // label at right end
-      const ep=pts[pts.length-1];
-      out+=eqTag(tx(ep[0],cx,s),ty(ep[1],cy,s),'g(x)=¼(x+5)³',TCOLOR,5,-5,'start');
-    }
-    // key points on g: when x=-5, y=0 (leftward zero); (0, ¼·125=31.25 clipped); (-3, ¼·8=2)
-    out+=dot(tx(-5,cx,s),ty(0,cy,s),TCOLOR,'(−5,0)',6,12,'start');
-    out+=dot(tx(-3,cx,s),ty(2,cy,s),TCOLOR,'(−3,2)',6,-8,'start');
-    return out;
-  }),
   tQuad1:     (w,h)=>buildPlane(w,h,(cx,cy,s)=>gQuad(cx,cy,s,PCOLOR,0,0,1,'f(x)=x²')+gQuad(cx,cy,s,TCOLOR,3,1,1,'y=(x-3)²+1')),
   tAbsVal:    (w,h)=>buildPlane(w,h,(cx,cy,s)=>gAbs(cx,cy,s,PCOLOR,0,0,1,'f(x)=|x|')+gAbs(cx,cy,s,TCOLOR,0,2,-1,'y=-|x|+2')),
   tSqrt:      (w,h)=>buildPlane(w,h,(cx,cy,s)=>gSqrt(cx,cy,s,PCOLOR,0,0,1,'f(x)=√x')+gSqrt(cx,cy,s,TCOLOR,-4,0,2,'y=2√(x+4)')),
   tQuad2:     (w,h)=>buildPlane(w,h,(cx,cy,s)=>gQuad(cx,cy,s,PCOLOR,0,0,1,'f(x)=x²')+gQuad(cx,cy,s,TCOLOR,-2,-1,-1,'y=-(x+2)²-1')),
+  tAbsWild: (w,h)=>drawAbsWild(w,h)
 };
 
 // Scoring guide annotated plane
@@ -996,9 +1061,9 @@ function buildSlides(){
           <button class="reveal-btn" style="font-size:12px;padding:7px 18px" onclick="revealBox('${wcSid}',0,'parent')">⚡ Reveal parent function</button>
         </div>
         <div id="fb-${wcSid}-0-parent" class="fn-box" style="display:none;padding:1rem;text-align:center">
-          <div class="fn-box-name" style="font-size:20px">Cubic</div>
-          <div style="font-family:var(--mono);font-size:15px;color:var(--accent);margin-top:5px">f(x) = x³</div>
-          <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:4px">Try x = 0, 1, −1, 2, −2</div>
+          <div class="fn-box-name" style="font-size:20px">Absolute Value</div>
+          <div style="font-family:var(--mono);font-size:15px;color:var(--accent);margin-top:5px">f(x) = |x|</div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:4px">Vertex at origin · V-shape</div>
         </div>
         <div id="ph-${wcSid}-0-transform" class="reveal-placeholder" style="margin-top:.6rem;text-align:center">
           <div class="reveal-lbl" style="color:var(--red)">Transformation</div>
@@ -1006,8 +1071,8 @@ function buildSlides(){
         </div>
         <div id="fb-${wcSid}-0-transform" class="fn-box" style="display:none;border-color:rgba(226,75,74,.3);text-align:center;padding:1rem">
           <div style="font-size:12px;color:var(--muted);margin-bottom:4px">graph both parent AND this</div>
-          <div style="font-family:var(--mono);font-size:18px;font-weight:700;color:var(--red)">g(x) = ¼(x + 5)³</div>
-
+          <div style="font-family:var(--mono);font-size:18px;font-weight:700;color:var(--red)">g(x) = −½|x + 4| − 5</div>
+          <div style="font-family:var(--mono);font-size:11px;color:rgba(226,75,74,.7);margin-top:5px">💡 Hint: sketch y = −½|x| first, then translate</div>
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:.8rem">
@@ -1031,8 +1096,8 @@ function buildSlides(){
     <div class="answer-layout">
       <div class="answer-graphs-col">
         <div>
-          <div class="answer-graph-label">f(x) = x³ &nbsp;and&nbsp; g(x) = ¼(x+5)³</div>
-          <div class="answer-graph-wrap">${PLANES.tCubic(215,215)}</div>
+          <div class="answer-graph-label">f(x) = |x| &nbsp;→&nbsp; y = −½|x| &nbsp;→&nbsp; g(x) = −½|x+4|−5</div>
+          <div class="answer-graph-wrap">${PLANES.tAbsWild(215,215)}</div>
         </div>
         <div style="display:flex;gap:12px;align-items:center;margin-top:.3rem;font-size:11px">
           <span style="display:inline-block;width:16px;height:3px;background:${PCOLOR};border-radius:2px"></span><span style="color:var(--muted)">f(x) — parent</span>
@@ -1045,7 +1110,7 @@ function buildSlides(){
           <ul class="ak-criteria">
             ${CRITERIA.map(c=>`<li><div class="ak-check"></div>${c.text}</li>`).join('')}
           </ul>
-          <div style="margin-top:.6rem;padding:.5rem .8rem;background:var(--surface2);border-radius:6px;font-size:11px;color:var(--muted)">g(x) = ¼(x+5)³ — shift left 5 · compress vertically ×¼ · same S-shape, gentler slope</div>
+          <div style="margin-top:.6rem;padding:.5rem .8rem;background:var(--surface2);border-radius:6px;font-size:11px;color:var(--muted)">Order: reflect+compress first (y=−½|x|) · then shift left 4, down 5 · vertex lands at (−4,−5)</div>
           <div style="margin-top:.75rem;background:rgba(200,245,66,.08);border:1px solid rgba(200,245,66,.25);border-radius:7px;padding:.65rem .85rem;text-align:center">
             <div style="font-size:15px;font-weight:700;color:var(--accent)">Did your group notice a common mistake?</div>
             <div style="font-size:12px;color:var(--muted);margin-top:.25rem">Name it clearly → +1 bonus point</div>
