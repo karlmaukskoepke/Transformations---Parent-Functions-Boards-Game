@@ -153,7 +153,7 @@ body{font-family:var(--sans);background:var(--bg);color:var(--text);height:100vh
 .score-pip.active{background:var(--accent);border-color:var(--accent);color:#111;font-weight:700}
 .score-adj-btn{font-family:var(--mono);font-size:16px;font-weight:700;background:var(--surface2);color:var(--text);border:1px solid var(--border2);border-radius:5px;width:28px;height:28px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .1s}
 .score-adj-btn:hover{background:var(--border2)}
-.score-input{font-family:var(--mono);font-size:18px;font-weight:700;width:50px;text-align:center;background:var(--surface);border:1px solid var(--border2);border-radius:5px;color:var(--text);padding:2px 4px}
+.score-input{font-family:var(--mono);font-size:18px;font-weight:700;width:46px;text-align:center;background:var(--surface);border:1px solid var(--border2);border-radius:5px;color:var(--text);padding:2px 4px}
 .score-input::-webkit-inner-spin-button,.score-input::-webkit-outer-spin-button{opacity:1}
 .score-total{font-family:var(--mono);font-size:16px;font-weight:600;width:24px;text-align:right;flex-shrink:0}
 .cumulative-label{font-family:var(--mono);font-size:9px;color:var(--muted);text-align:right;margin-top:2px}
@@ -399,6 +399,9 @@ function revealBox(sid,idx,type){
   if(ph)ph.style.display='none';
   if(bx)bx.style.display='block';
 }
+function revealAllTransforms(sid,count){
+  for(let i=0;i<count;i++) revealBox(sid,i,'transform');
+}
 
 // ══════════════════════════════════════════════════════════════════
 // CHECKLIST
@@ -412,13 +415,16 @@ function resetCks(sid){CRITERIA.forEach((_,i)=>{const el=document.getElementById
 function setScore(group,roundIdx,val){
   val=Math.max(0,Math.min(20,val));
   roundScores[group][roundIdx]=val;
+  // update the round input
   const inp=document.getElementById('si-'+group+'-'+roundIdx);
   if(inp)inp.value=val;
-  const cum=document.getElementById('scum-'+group+'-'+roundIdx);
-  if(cum)cum.textContent=totalScore(group);
+  // update ALL cumulative displays for this group across every panel
+  document.querySelectorAll('.scum-'+group).forEach(el=>{
+    el.textContent=totalScore(group);
+  });
 }
 function adjScore(group,roundIdx,delta){
-  const cur=roundScores[group][roundIdx]??10;
+  const cur=roundScores[group][roundIdx]??0;
   setScore(group,roundIdx,cur+delta);
 }
 function inputScore(group,roundIdx,val){
@@ -427,10 +433,10 @@ function inputScore(group,roundIdx,val){
 }
 
 function scorePanel(roundIdx){
-  // initialise all groups at 10 for this round if not set
-  GROUPS.forEach(g=>{if(roundScores[g.name][roundIdx]===undefined)roundScores[g.name][roundIdx]=10;});
+  // initialise at 0 for this round if not yet set
+  GROUPS.forEach(g=>{if(roundScores[g.name][roundIdx]===undefined)roundScores[g.name][roundIdx]=0;});
   return `<div class="game-panel">
-    <div class="panel-label">Round score (starts at 10 · adjust per criteria)</div>
+    <div class="panel-label">This round · running total →</div>
     <div class="score-section">
       ${GROUPS.map(g=>`
         <div class="score-row ${g.cls}">
@@ -440,20 +446,20 @@ function scorePanel(roundIdx){
             <input class="score-input" id="si-${g.name}-${roundIdx}" type="number" min="0" max="20" value="${roundScores[g.name][roundIdx]}" onchange="inputScore('${g.name}',${roundIdx},this.value)"/>
             <button class="score-adj-btn" onclick="adjScore('${g.name}',${roundIdx},1)">+</button>
           </div>
-          <span style="font-family:var(--mono);font-size:10px;color:var(--muted)">∑<span id="scum-${g.name}-${roundIdx}">${totalScore(g.name)}</span></span>
+          <span style="font-family:var(--mono);font-size:12px;font-weight:600;color:var(--muted);min-width:36px;text-align:right" class="scum-${g.name}">${totalScore(g.name)}</span>
         </div>`).join('')}
     </div>
-    <button class="nav-btn primary" style="font-size:10px;width:100%;margin-top:.5rem" onclick="updateAllCum(${roundIdx})">Refresh totals</button>
   </div>`;
 }
 
-function updateAllCum(roundIdx){
+function updateAllCum(){
   GROUPS.forEach(g=>{
-    const el=document.getElementById('scum-'+g.name+'-'+roundIdx);
-    if(el)el.textContent=totalScore(g.name);
+    document.querySelectorAll('.scum-'+g.name).forEach(el=>{
+      el.textContent=totalScore(g.name);
+    });
   });
 }
-function updateAllCumulatives(){updateAllCum(0);}
+function updateAllCumulatives(){updateAllCum();}
 // ══════════════════════════════════════════════════════════════════
 // SVG ENGINE
 // ══════════════════════════════════════════════════════════════════
@@ -633,6 +639,30 @@ const PLANES={
   exponential:(w,h)=>buildPlane(w,h,(cx,cy,s)=>gExp(cx,cy,s,PCOLOR,2,'f(x)=2ˣ')),
   absval:     (w,h)=>buildPlane(w,h,(cx,cy,s)=>gAbs(cx,cy,s,PCOLOR,0,0,1,'f(x)=|x|')),
   cubic:      (w,h)=>buildPlane(w,h,(cx,cy,s)=>gCubic(cx,cy,s,PCOLOR,'f(x)=x³')),
+  tCubic:     (w,h)=>buildPlane(w,h,(cx,cy,s)=>{
+    // parent: x^3 in blue, transformation: ¼(x+5)^3 in red
+    let out=gCubic(cx,cy,s,PCOLOR,'f(x)=x³');
+    // ¼(x+5)^3 — shift left 5, compress ×¼
+    const pts=[];
+    for(let x=-4.6;x<=4.6;x+=0.04){
+      const y=0.25*Math.pow(x+5,3);
+      if(y>=-4.7&&y<=4.7)pts.push([x,y]);
+    }
+    if(pts.length>=2){
+      const d=pts.map(([x,y],i)=>(i?'L':'M')+tx(x,cx,s).toFixed(1)+','+ty(y,cy,s).toFixed(1)).join(' ');
+      out+=`<path d="${d}" stroke="${TCOLOR}" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+      const[l0,l1]=pts[0],[l2,l3]=pts[1],[r0,r1]=pts[pts.length-1],[r2,r3]=pts[pts.length-2];
+      out+=arrow(tx(l0,cx,s),ty(l1,cy,s),tx(l0,cx,s)-tx(l2,cx,s),ty(l1,cy,s)-ty(l3,cy,s),TCOLOR);
+      out+=arrow(tx(r0,cx,s),ty(r1,cy,s),tx(r0,cx,s)-tx(r2,cx,s),ty(r1,cy,s)-ty(r3,cy,s),TCOLOR);
+      // label at right end
+      const ep=pts[pts.length-1];
+      out+=eqTag(tx(ep[0],cx,s),ty(ep[1],cy,s),'g(x)=¼(x+5)³',TCOLOR,5,-5,'start');
+    }
+    // key points on g: when x=-5, y=0 (leftward zero); (0, ¼·125=31.25 clipped); (-3, ¼·8=2)
+    out+=dot(tx(-5,cx,s),ty(0,cy,s),TCOLOR,'(−5,0)',6,12,'start');
+    out+=dot(tx(-3,cx,s),ty(2,cy,s),TCOLOR,'(−3,2)',6,-8,'start');
+    return out;
+  }),
   tQuad1:     (w,h)=>buildPlane(w,h,(cx,cy,s)=>gQuad(cx,cy,s,PCOLOR,0,0,1,'f(x)=x²')+gQuad(cx,cy,s,TCOLOR,3,1,1,'y=(x-3)²+1')),
   tAbsVal:    (w,h)=>buildPlane(w,h,(cx,cy,s)=>gAbs(cx,cy,s,PCOLOR,0,0,1,'f(x)=|x|')+gAbs(cx,cy,s,TCOLOR,0,2,-1,'y=-|x|+2')),
   tSqrt:      (w,h)=>buildPlane(w,h,(cx,cy,s)=>gSqrt(cx,cy,s,PCOLOR,0,0,1,'f(x)=√x')+gSqrt(cx,cy,s,TCOLOR,-4,0,2,'y=2√(x+4)')),
@@ -725,9 +755,8 @@ function r2RevealPanel(sid,pairs){
       </div>
       <div id="fb-${sid}-${i}-transform" class="fn-box" style="display:none;border-color:rgba(226,75,74,.3)">
         <div class="fn-transform-eq">${fn.eq}</div>
-        <div class="fn-box-desc">${fn.desc}</div>
       </div>`).join('')}
-    <button class="timer-btn danger-btn" style="margin-top:.6rem" onclick="startCountdown('${sid}')">🚀 10-sec countdown → reveal transforms</button>
+    <button class="timer-btn danger-btn" style="margin-top:.6rem" onclick="revealAllTransforms('${sid}',${cdPairs[sid]||2})">▶ Reveal transformations</button>
   </div>`;
 }
 
@@ -916,7 +945,7 @@ function buildSlides(){
   addSlide('r2intro','intro',`<div class="slide" data-id="r2intro">
     <span class="round-badge">Round 2 — Transformations</span>
     <div class="slide-title">2 turns · 2 minutes each</div>
-    <div class="slide-sub">Reveal parents · groups graph parents · first group ready signals me · 10-second countdown → transformation reveals</div>
+    <div class="slide-sub">Reveal parents · groups graph parents · when first group is ready, I reveal the transformations</div>
     <div class="rule-box">Score transformation only · parent was warmup · use two colors<br>🔇 Silent during timer</div>
   </div>`);
 
@@ -957,26 +986,28 @@ function buildSlides(){
 
   // ── WILDCARD GAME — parent reveal then transform reveal
   const wcSid='wc1';
-  cdPairs[wcSid]=1; // 1 function pair
+  cdPairs[wcSid]=1;
   addSlide(wcSid,'game',`<div class="slide wildcard-slide" data-id="${wcSid}">
     <div class="game-layout">
       <div class="game-panel">
-        <div class="panel-label">Graph this — wildcard</div>
-        <div id="ph-${wcSid}-0-parent" class="reveal-placeholder" style="padding:1.5rem;text-align:center">
+        <div class="panel-label">Graph these — wildcard</div>
+        <div id="ph-${wcSid}-0-parent" class="reveal-placeholder" style="padding:1.2rem;text-align:center">
           <div class="reveal-lbl" style="font-size:13px;margin-bottom:.7rem">A new function…</div>
-          <button class="reveal-btn" style="font-size:12px;padding:7px 18px" onclick="revealBox('${wcSid}',0,'parent')">⚡ Reveal function name</button>
+          <button class="reveal-btn" style="font-size:12px;padding:7px 18px" onclick="revealBox('${wcSid}',0,'parent')">⚡ Reveal parent function</button>
         </div>
-        <div id="fb-${wcSid}-0-parent" class="fn-box" style="display:none;padding:1.2rem;text-align:center">
-          <div class="fn-box-name" style="font-size:22px">Cubic</div>
+        <div id="fb-${wcSid}-0-parent" class="fn-box" style="display:none;padding:1rem;text-align:center">
+          <div class="fn-box-name" style="font-size:20px">Cubic</div>
+          <div style="font-family:var(--mono);font-size:15px;color:var(--accent);margin-top:5px">f(x) = x³</div>
           <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:4px">Try x = 0, 1, −1, 2, −2</div>
         </div>
         <div id="ph-${wcSid}-0-transform" class="reveal-placeholder" style="margin-top:.6rem;text-align:center">
-          <div class="reveal-lbl" style="color:var(--accent)">Equation</div>
-          <button class="reveal-btn" style="font-size:12px;padding:7px 18px;background:var(--accent);color:#111" onclick="revealBox('${wcSid}',0,'transform')">Reveal equation ▶</button>
+          <div class="reveal-lbl" style="color:var(--red)">Transformation</div>
+          <button class="reveal-btn transform-btn" style="font-size:12px;padding:7px 18px" onclick="revealBox('${wcSid}',0,'transform')">Reveal transformation ▶</button>
         </div>
-        <div id="fb-${wcSid}-0-transform" class="fn-box" style="display:none;border-color:rgba(200,245,66,.3);text-align:center">
-          <div style="font-family:var(--mono);font-size:22px;font-weight:700;color:var(--accent)">f(x) = x³</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:4px">x · x · x</div>
+        <div id="fb-${wcSid}-0-transform" class="fn-box" style="display:none;border-color:rgba(226,75,74,.3);text-align:center;padding:1rem">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px">graph both parent AND this</div>
+          <div style="font-family:var(--mono);font-size:18px;font-weight:700;color:var(--red)">g(x) = ¼(x + 5)³</div>
+
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:.8rem">
@@ -997,7 +1028,32 @@ function buildSlides(){
   const wcRIdx=roundIdx++;
   addSlide('wcak','answer',`<div class="slide answer-slide" data-id="wcak">
     <div style="font-family:var(--mono);font-size:9px;letter-spacing:.15em;text-transform:uppercase;color:var(--accent2);margin-bottom:.5rem">Answer Key — Wildcard · Double Points</div>
-    <div class="answer-layout">${akPanel(['cubic'],wcRIdx,false)}</div>
+    <div class="answer-layout">
+      <div class="answer-graphs-col">
+        <div>
+          <div class="answer-graph-label">f(x) = x³ &nbsp;and&nbsp; g(x) = ¼(x+5)³</div>
+          <div class="answer-graph-wrap">${PLANES.tCubic(215,215)}</div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;margin-top:.3rem;font-size:11px">
+          <span style="display:inline-block;width:16px;height:3px;background:${PCOLOR};border-radius:2px"></span><span style="color:var(--muted)">f(x) — parent</span>
+          <span style="display:inline-block;width:16px;height:3px;background:${TCOLOR};border-radius:2px"></span><span style="color:var(--muted)">g(x) — transformation</span>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:.7rem">
+        <div class="game-panel">
+          <div class="panel-label">Criteria (per graph · 5 pts each = 10 total · double = 20)</div>
+          <ul class="ak-criteria">
+            ${CRITERIA.map(c=>`<li><div class="ak-check"></div>${c.text}</li>`).join('')}
+          </ul>
+          <div style="margin-top:.6rem;padding:.5rem .8rem;background:var(--surface2);border-radius:6px;font-size:11px;color:var(--muted)">g(x) = ¼(x+5)³ — shift left 5 · compress vertically ×¼ · same S-shape, gentler slope</div>
+          <div style="margin-top:.75rem;background:rgba(200,245,66,.08);border:1px solid rgba(200,245,66,.25);border-radius:7px;padding:.65rem .85rem;text-align:center">
+            <div style="font-size:15px;font-weight:700;color:var(--accent)">Did your group notice a common mistake?</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:.25rem">Name it clearly → +1 bonus point</div>
+          </div>
+        </div>
+      </div>
+      ${scorePanel(wcRIdx)}
+    </div>
   </div>`);
 
   // ── FINAL
@@ -1051,6 +1107,7 @@ function goSlide(n){
   document.querySelectorAll('.slide')[cur].classList.add('active');
   const sid=slides[cur].id;
   setTimeout(()=>renderT(sid),40);
+  if(sid==='final') setTimeout(()=>refreshFinal(),60);
   updateDots();
 }
 function nextSlide(){goSlide(cur+1);}
